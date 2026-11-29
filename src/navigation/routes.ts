@@ -1,0 +1,29 @@
+/**
+ * Rutas centralizadas de FactuRD (Expo Router).
+ *
+ * REGLA DEL EQUIPO:
+ * - Usa estas constantes al navegar en lugar de escribir strings sueltos.
+ * - Si un módulo necesita agregar una nueva pantalla secundaria (Stack),
+ *   se crea en `src/modules/<modulo>/screens/`, se registra en `src/app/`
+ *   y se agrega aquí su ruta en coordinación con el capitán.
+ */
+export const ROUTES = {
+  /** Tab principal: Dashboard */
+  DASHBOARD: '/',
+  /** Tab: Clientes y productos */
+  CLIENTS_PRODUCTS: '/clients-products',
+  /** Tab: Emisión de facturas */
+  INVOICES: '/invoices',
+  /** Tab: Historial de facturas */
+  INVOICE_HISTORY: '/invoice-history',
+  /** Tab: Comunidad y contenido */
+  COMMUNITY: '/community',
+  /** Stack: Cámara y notas */
+  CAMERA_NOTES: '/camera-notes',
+  /** Stack: Perfil y cuenta */
+  ACCOUNT: '/account',
+  /** Stack: Inicio de sesión */
+  LOGIN: '/login',
+} as const;
+
+export type AppRoutePath = (typeof ROUTES)[keyof typeof ROUTES];

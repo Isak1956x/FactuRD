@@ -31,7 +31,22 @@ yarn-error.*
 *.pem
 
 # local env files
+.env
+.env.local
 .env*.local
+
+# credentials and store/signing files
+*credentials*
+google-services.json
+GoogleService-Info.plist
+*.apk
+*.aab
+*.ipa
+
+# temporary files and logs
+*.log
+*.tmp
+.tmp/
 
 # typescript
 *.tsbuildinfo
