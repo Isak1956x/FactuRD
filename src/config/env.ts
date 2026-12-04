@@ -29,10 +29,10 @@ export const env = {
   apiTimeoutMs: parseTimeoutMs(process.env.EXPO_PUBLIC_API_TIMEOUT_MS),
   /**
    * Prefijo del encabezado Authorization.
-   * VERIFICAR en Swagger: confirmar si el backend espera "Bearer", otro esquema
-   * o el token directo sin prefijo.
+   * VERIFICADO en Swagger y en el mandato: el token se envía directo, SIN "Bearer".
+   * (Con "Bearer" la API responde 401 SESION_REQUERIDA.)
    */
-  authHeaderPrefix: (process.env.EXPO_PUBLIC_AUTH_HEADER_PREFIX ?? 'Bearer').trim(),
+  authHeaderPrefix: (process.env.EXPO_PUBLIC_AUTH_HEADER_PREFIX ?? '').trim(),
 } as const;
 
 /**
