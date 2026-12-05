@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
 
-import { colors, spacing } from '@/theme';
+import { colors } from '@/theme';
 
 import type { CommunitySection } from '../types';
 
@@ -50,6 +50,3 @@ export const SECTION_ICON_SIZES = {
   filter: 14,
   card: 20,
 } as const;
-
-/** Lado de la miniatura de la tarjeta. */
-export const CARD_THUMB_SIZE = spacing.xl * 2;

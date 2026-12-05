@@ -5,7 +5,7 @@ import { AppButton, AppCard, type AppCardVariant } from '@/components';
 import { colors, radius, spacing, typography } from '@/theme';
 
 import { SectionIcon } from './SectionIcon';
-import { CARD_THUMB_SIZE, SECTION_ICON_SIZES, SECTION_PRESENTATION } from './sections';
+import { SECTION_ICON_SIZES, SECTION_PRESENTATION } from './sections';
 import type { CommunityItem } from '../types';
 
 export interface CommunityCardProps {
@@ -133,8 +133,8 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
   thumb: {
-    width: CARD_THUMB_SIZE,
-    height: CARD_THUMB_SIZE,
+    width: spacing.xl + spacing.xl,
+    height: spacing.xl + spacing.xl,
     borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',

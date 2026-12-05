@@ -4,6 +4,9 @@
 export { CommunityCard } from './CommunityCard';
 export type { CommunityCardProps } from './CommunityCard';
 
+export { ForumComposer } from './ForumComposer';
+export type { ForumComposerProps } from './ForumComposer';
+
 export { SectionFilter } from './SectionFilter';
 export type { SectionFilterProps } from './SectionFilter';
 
