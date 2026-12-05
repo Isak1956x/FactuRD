@@ -1,3 +1,9 @@
+/**
+ * Componentes internos del módulo Comunidad y Contenido (Integrante 7).
+ */
+export { CommunityCard } from './CommunityCard';
+export type { CommunityCardProps } from './CommunityCard';
+
 export { SectionFilter } from './SectionFilter';
 export type { SectionFilterProps } from './SectionFilter';
 
