@@ -24,6 +24,12 @@ export const ROUTES = {
   ACCOUNT: '/account',
   /** Stack: Inicio de sesión */
   LOGIN: '/login',
+  /** Stack: Registro de usuario (Auth) */
+  REGISTER: '/register',
+  /** Stack: Recuperar clave (Auth) */
+  FORGOT_PASSWORD: '/forgot-password',
+  /** Stack: Cambiar clave (Auth) */
+  CHANGE_PASSWORD: '/change-password',
 } as const;
 
 export type AppRoutePath = (typeof ROUTES)[keyof typeof ROUTES];

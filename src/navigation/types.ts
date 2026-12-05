@@ -9,7 +9,13 @@ export type MainTabName =
   | 'invoice-history'
   | 'community';
 
-export type StackScreenName = 'camera-notes' | 'account' | 'login';
+export type StackScreenName =
+  | 'camera-notes'
+  | 'account'
+  | 'login'
+  | 'register'
+  | 'forgot-password'
+  | 'change-password';
 
 export interface ModuleRouteInfo {
   id: string;
