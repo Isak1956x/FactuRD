@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import {
@@ -13,7 +13,6 @@ import {
 import { useAuth } from '@/hooks';
 import { ROUTES, navigateTo } from '@/navigation';
 import { colors, spacing, typography } from '@/theme';
-import { isApiClientError } from '@/services';
 
 import {
   CommunityCard,
@@ -21,177 +20,65 @@ import {
   SectionFilter,
   SECTION_PRESENTATION,
 } from '../components';
-import type { ForumComposerValues } from '../components';
-import {
-  createForumAnswer,
-  createForumQuestion,
-  loadItemDetails,
-  loadSection,
-} from '../services';
-import type { CommunityDetail, CommunityItem, CommunitySection } from '../types';
+import { useCommunityDetails, useCommunityFeed, useForumPublishing } from '../hooks';
+import type { CommunitySection } from '../types';
 
-type LoadStatus = 'loading' | 'ready' | 'error';
-
-const FALLBACK_ERROR = 'No se pudo cargar el contenido. Intenta de nuevo.';
-
-function toMessage(error: unknown): string {
-  if (isApiClientError(error)) {
-    if (error.code === 'UNAUTHORIZED') {
-      return 'La API pide autenticación. Revisa la matrícula configurada o inicia sesión.';
-    }
-    return error.message;
-  }
-  return FALLBACK_ERROR;
-}
-
-/** Pantalla de Comunidad y Contenido (Integrante 7). */
 export function CommunityScreen() {
   const { isAuthenticated } = useAuth();
-
   const [section, setSection] = useState<CommunitySection>('noticias');
-  const [items, setItems] = useState<CommunityItem[]>([]);
-  const [status, setStatus] = useState<LoadStatus>('loading');
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [reloadToken, setReloadToken] = useState(0);
-  const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [detailsById, setDetailsById] = useState<Record<string, CommunityDetail[]>>({});
-  const [detailErrors, setDetailErrors] = useState<Record<string, string>>({});
+  const {
+    items,
+    status,
+    errorMessage,
+    isRefreshing,
+    retry,
+    refresh,
+    invalidate,
+    reset: resetFeed,
+  } = useCommunityFeed(section);
+  const {
+    expandedId,
+    detailsFor,
+    errorFor,
+    toggle,
+    reload: reloadDetails,
+    reset: resetDetails,
+  } = useCommunityDetails();
+  const {
+    submitQuestion,
+    submitAnswer,
+    isSubmittingQuestion,
+    questionError,
+    questionFormKey,
+    postingAnswerFor,
+    answerErrorFor,
+    answerFormKey,
+  } = useForumPublishing({
+    onQuestionPublished: invalidate,
+    onAnswerPublished: (questionId) => reloadDetails({ id: questionId, section: 'foro' }),
+  });
 
-  const [questionKey, setQuestionKey] = useState(0);
-  const [isPostingQuestion, setIsPostingQuestion] = useState(false);
-  const [questionError, setQuestionError] = useState<string | null>(null);
-
-  const [answerKey, setAnswerKey] = useState(0);
-  const [postingAnswerFor, setPostingAnswerFor] = useState<string | null>(null);
-  const [answerError, setAnswerError] = useState<string | null>(null);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    let active = true;
-
-    loadSection(section, { signal: controller.signal }).then(
-      (data) => {
-        if (!active) return;
-        setItems(data);
-        setStatus('ready');
-        setIsRefreshing(false);
-      },
-      (error: unknown) => {
-        if (!active) return;
-        setErrorMessage(toMessage(error));
-        setStatus('error');
-        setIsRefreshing(false);
-      },
-    );
-
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [section, reloadToken]);
-
-  const handleSelectSection = useCallback((next: CommunitySection) => {
-    if (next === section) {
-      return;
-    }
-
-    setSection(next);
-    setStatus('loading');
-    setErrorMessage(null);
-    setItems([]);
-    setExpandedId(null);
-    setDetailsById({});
-    setDetailErrors({});
-    setQuestionError(null);
-    setAnswerError(null);
-  }, [section]);
-
-  const handleRetry = useCallback(() => {
-    setStatus('loading');
-    setErrorMessage(null);
-    setReloadToken((token) => token + 1);
-  }, []);
-
-  const handleRefresh = useCallback(() => {
-    setIsRefreshing(true);
-    setReloadToken((token) => token + 1);
-  }, []);
-
-  const handleToggle = useCallback(
-    (item: CommunityItem) => {
-      const isClosing = expandedId === item.id;
-      setExpandedId(isClosing ? null : item.id);
-      setAnswerError(null);
-
-      if (isClosing || detailsById[item.id] || detailErrors[item.id]) {
+  const handleSelectSection = useCallback(
+    (next: CommunitySection) => {
+      if (next === section) {
         return;
       }
 
-      loadItemDetails(item).then(
-        (details) => {
-          setDetailsById((current) => ({ ...current, [item.id]: details }));
-        },
-        (error: unknown) => {
-          setDetailErrors((current) => ({ ...current, [item.id]: toMessage(error) }));
-        },
-      );
+      setSection(next);
+      resetFeed();
+      resetDetails();
     },
-    [detailErrors, detailsById, expandedId],
-  );
-
-  const handleCreateQuestion = useCallback((values: ForumComposerValues) => {
-    setIsPostingQuestion(true);
-    setQuestionError(null);
-
-    createForumQuestion({
-      titulo: values.titulo ?? '',
-      contenido: values.contenido,
-    }).then(
-      () => {
-        setIsPostingQuestion(false);
-        setQuestionKey((key) => key + 1);
-        setReloadToken((token) => token + 1);
-      },
-      (error: unknown) => {
-        setIsPostingQuestion(false);
-        setQuestionError(toMessage(error));
-      },
-    );
-  }, []);
-
-  const handleCreateAnswer = useCallback(
-    (item: CommunityItem, values: ForumComposerValues) => {
-      setPostingAnswerFor(item.id);
-      setAnswerError(null);
-
-      createForumAnswer(item.id, { contenido: values.contenido }).then(
-        () => {
-          setPostingAnswerFor(null);
-          setAnswerKey((key) => key + 1);
-          loadItemDetails(item).then(
-            (details) => {
-              setDetailsById((current) => ({ ...current, [item.id]: details }));
-            },
-            () => undefined,
-          );
-        },
-        (error: unknown) => {
-          setPostingAnswerFor(null);
-          setAnswerError(toMessage(error));
-        },
-      );
-    },
-    [],
+    [resetDetails, resetFeed, section],
   );
 
   const visibleItems = useMemo(
-    () => items.map((item) => {
-      const details = detailsById[item.id];
-      return details ? { ...item, details } : item;
-    }),
-    [detailsById, items],
+    () =>
+      items.map((item) => {
+        const details = detailsFor(item.id);
+        return details ? { ...item, details } : item;
+      }),
+    [detailsFor, items],
   );
 
   const showQuestionComposer = section === 'foro' && isAuthenticated;
@@ -202,7 +89,7 @@ export function CommunityScreen() {
       refreshControl={
         <RefreshControl
           refreshing={isRefreshing}
-          onRefresh={handleRefresh}
+          onRefresh={refresh}
           tintColor={colors.primary}
           colors={[colors.primary]}
         />
@@ -237,30 +124,24 @@ export function CommunityScreen() {
           <View style={styles.composer}>
             <Text style={styles.sectionTitle}>Nueva pregunta</Text>
             <ForumComposer
-              key={questionKey}
+              key={questionFormKey}
               titleLabel="Título"
               titlePlaceholder="¿Qué necesitas saber?"
               contentLabel="Detalle"
               contentPlaceholder="Explica tu duda con contexto"
               actionLabel="Publicar pregunta"
-              submitting={isPostingQuestion}
+              submitting={isSubmittingQuestion}
               error={questionError}
-              onSubmit={handleCreateQuestion}
+              onSubmit={submitQuestion}
             />
           </View>
         </AppCard>
       ) : null}
 
-      {status === 'loading' ? (
-        <Loading message="Cargando contenido..." style={styles.block} />
-      ) : null}
+      {status === 'loading' ? <Loading message="Cargando contenido..." style={styles.block} /> : null}
 
       {status === 'error' && errorMessage ? (
-        <ErrorMessage
-          message={errorMessage}
-          onRetry={handleRetry}
-          style={styles.block}
-        />
+        <ErrorMessage message={errorMessage} onRetry={retry} style={styles.block} />
       ) : null}
 
       {status === 'ready' ? (
@@ -271,12 +152,12 @@ export function CommunityScreen() {
               title={`Sin ${SECTION_PRESENTATION[section].label.toLowerCase()} por ahora`}
               description="Vuelve a intentarlo en un momento o desliza para actualizar."
               actionLabel="Actualizar"
-              onActionPress={handleRefresh}
+              onActionPress={refresh}
             />
           ) : (
             visibleItems.map((item, index) => {
               const isExpanded = expandedId === item.id;
-              const detailError = detailErrors[item.id];
+              const detailError = errorFor(item.id);
               const isDetailLoading = isExpanded && !item.details && !detailError;
               const canReply = item.section === 'foro' && isAuthenticated;
 
@@ -286,17 +167,17 @@ export function CommunityScreen() {
                     item={item}
                     featured={section === 'noticias' && index === 0}
                     expanded={isExpanded}
-                    onPress={() => handleToggle(item)}
+                    onPress={() => toggle(item)}
                     footer={
                       canReply ? (
                         <ForumComposer
-                          key={`${item.id}-${answerKey}`}
+                          key={`${item.id}-${answerFormKey}`}
                           contentLabel="Tu respuesta"
                           contentPlaceholder="Comparte cómo se resuelve"
                           actionLabel="Responder"
                           submitting={postingAnswerFor === item.id}
-                          error={answerError}
-                          onSubmit={(values) => handleCreateAnswer(item, values)}
+                          error={answerErrorFor(item.id)}
+                          onSubmit={(values) => submitAnswer(item.id, values)}
                         />
                       ) : null
                     }

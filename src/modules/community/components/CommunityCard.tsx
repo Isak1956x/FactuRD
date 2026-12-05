@@ -10,19 +10,15 @@ import type { CommunityItem } from '../types';
 
 export interface CommunityCardProps {
   item: CommunityItem;
-  /** La misma tarjeta cubre el primer elemento destacado y el resto del listado. */
   featured?: boolean;
   expanded?: boolean;
   onPress?: () => void;
-  /** Contenido extra al final del bloque expandido (por ejemplo, responder). */
   footer?: React.ReactNode;
 }
 
 /**
- * Tarjeta de contenido del módulo Comunidad.
- *
- * Solo el resumen es táctil: el detalle expandido queda fuera del `Pressable`
- * para que botones y campos de texto reciban el toque sin alternar la tarjeta.
+ * Solo el encabezado es táctil: el detalle queda fuera del `Pressable` para que
+ * botones y campos de texto reciban el toque sin alternar la tarjeta.
  */
 export function CommunityCard({
   item,

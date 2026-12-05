@@ -4,10 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppButton, AppInput, ErrorMessage } from '@/components';
 import { spacing } from '@/theme';
 
-export interface ForumComposerValues {
-  titulo?: string;
-  contenido: string;
-}
+import type { ForumDraft } from '../types';
 
 export interface ForumComposerProps {
   /** Si se define, el formulario pide título (nueva pregunta). */
@@ -18,13 +15,10 @@ export interface ForumComposerProps {
   actionLabel: string;
   submitting?: boolean;
   error?: string | null;
-  onSubmit: (values: ForumComposerValues) => void;
+  onSubmit: (values: ForumDraft) => void;
 }
 
-/**
- * Formulario de publicación del foro. Se remonta con `key` desde la pantalla
- * cuando la publicación termina, así se limpia sin efectos adicionales.
- */
+/** Se remonta con `key` al publicar: se limpia sin efectos adicionales. */
 export function ForumComposer({
   titleLabel,
   titlePlaceholder,

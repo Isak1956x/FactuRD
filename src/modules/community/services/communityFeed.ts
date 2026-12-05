@@ -1,9 +1,7 @@
-import { getForumQuestion, getNewsDetail, listForumQuestions, listNews, listVideos } from './communityApi';
-import type { CommunityDetail, CommunityItem, CommunitySection } from '../types';
+import { NEWS_PAGE_SIZE } from '../config';
+import type { CommunityDetail, CommunityItem, CommunityItemRef, CommunitySection } from '../types';
 import type { ForumQuestion, NewsItem, VideoItem } from '../types/api';
-
-/** Noticias por carga; la API publica 50 en total. */
-const NEWS_PAGE_SIZE = 20;
+import { getForumQuestion, getNewsDetail, listForumQuestions, listNews, listVideos } from './communityApi';
 
 /** Fecha legible sin depender de Intl (Hermes puede no traerlo). */
 function formatDate(value: string): string {
@@ -52,7 +50,6 @@ function toForumItem(question: ForumQuestion): CommunityItem {
   };
 }
 
-/** Carga la lista de una sección desde su endpoint real. */
 export function loadSection(
   section: CommunitySection,
   { signal }: { signal?: AbortSignal } = {},
@@ -73,8 +70,8 @@ export function loadSection(
   }
 }
 
-/** Carga el contenido extendido solo cuando el usuario abre un elemento. */
-export function loadItemDetails(item: CommunityItem): Promise<CommunityDetail[]> {
+/** Detalle bajo demanda: se pide al abrir, no con la lista. */
+export function loadItemDetails(item: CommunityItemRef): Promise<CommunityDetail[]> {
   if (item.section === 'noticias') {
     return getNewsDetail(Number(item.id)).then((response) =>
       response.noticia.contenido

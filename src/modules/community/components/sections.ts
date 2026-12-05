@@ -17,10 +17,8 @@ export interface SectionPresentation {
   foreground: string;
 }
 
-/** Orden y fuente única de las secciones del módulo. */
 export const COMMUNITY_SECTIONS = ['noticias', 'videos', 'foro'] as const;
 
-/** Única fuente de etiqueta, icono y tono por sección. */
 export const SECTION_PRESENTATION: Record<CommunitySection, SectionPresentation> = {
   noticias: {
     label: 'Noticias',

@@ -1,8 +1,6 @@
 /**
- * Tipos de presentación del módulo Comunidad y contenido (Integrante 7).
- *
- * Las secciones corresponden a los recursos reales de la API
- * (`/noticias`, `/videos`, `/foro/preguntas`), no a categorías inventadas.
+ * Tipos de presentación del módulo Comunidad y contenido.
+ * Las secciones son los recursos reales de la API, no categorías inventadas.
  * Los tipos de la API viven en `./api`.
  */
 
@@ -23,8 +21,17 @@ export interface CommunityItem {
   summary?: string;
   meta?: string;
   imageUrl?: string | null;
-  /** Enlace externo para abrir el original (noticia o video). */
   url?: string;
-  /** Contenido extendido que se revela al tocar la tarjeta. */
   details?: CommunityDetail[];
 }
+
+/** Lo mínimo para pedir el detalle de un elemento: sección e identificador. */
+export type CommunityItemRef = Pick<CommunityItem, 'id' | 'section'>;
+
+/** Borrador que produce el formulario del foro, sirva para pregunta o respuesta. */
+export interface ForumDraft {
+  /** Solo lo usan las preguntas nuevas. */
+  titulo?: string;
+  contenido: string;
+}
+
