@@ -1,4 +1,12 @@
-/**
- * Componentes internos del módulo Comunidad y Contenido (Integrante 7).
- */
-export {};
+export { SectionFilter } from './SectionFilter';
+export type { SectionFilterProps } from './SectionFilter';
+
+export { SectionIcon } from './SectionIcon';
+export type { SectionIconProps } from './SectionIcon';
+
+export {
+  COMMUNITY_SECTIONS,
+  SECTION_ICON_SIZES,
+  SECTION_PRESENTATION,
+} from './sections';
+export type { SectionPresentation } from './sections';
