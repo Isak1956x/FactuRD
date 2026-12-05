@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Pressable,
   RefreshControl,
@@ -17,54 +17,171 @@ import {
 } from '@/components';
 import { useAuth } from '@/hooks';
 import { navigateTo, ROUTES } from '@/navigation';
+import { api, DASHBOARD_API_PATHS, isApiClientError } from '@/services';
 import { colors, radius, spacing, typography } from '@/theme';
 import { formatCount, formatCurrencyDOP } from '@/utils';
 import { QuickActionCard, StatCard } from '../components';
-import type { DashboardSummary, RecentInvoicePreview } from '../types';
+import type {
+  DashboardSummary,
+  EstadisticasApiResponse,
+  FacturaApiItem,
+  FacturasListApiResponse,
+  RecentInvoicePreview,
+} from '../types';
 
 /**
- * Datos de demostración mientras se confirman en Swagger los endpoints reales
- * de estadísticas y resumen de facturas recientes.
+ * Datos de demostración cuando el usuario aún no ha iniciado sesión.
  */
 const DEMO_SUMMARY: DashboardSummary = {
-  totalInvoices: 12,
-  issuedInvoices: 9,
-  pendingInvoices: 3,
-  totalBilledAmount: 48500,
+  totalInvoices: 0,
+  issuedInvoices: 0,
+  pendingInvoices: 0,
+  totalBilledAmount: 0,
   isDemoData: true,
 };
+
+function mapFacturaToPreview(item: FacturaApiItem): RecentInvoicePreview {
+  const reference = item.ecf ?? item.numero_ecf ?? `#${String(item.id)}`;
+  const clientName =
+    item.razon_social_receptor ?? item.cliente_nombre ?? 'Consumidor final';
+  const total = Number(item.total ?? item.monto_total ?? 0);
+  const statusLabel = item.estado_dgii ?? item.estado ?? 'Emitida';
+
+  return {
+    id: String(item.id),
+    reference,
+    clientName,
+    total,
+    statusLabel,
+  };
+}
 
 /**
  * Pantalla principal Dashboard (Módulo del Capitán).
  */
 export function DashboardScreen() {
   const { isAuthenticated, user } = useAuth();
-  const [summary] = useState<DashboardSummary>(DEMO_SUMMARY);
-  const [recentInvoices] = useState<RecentInvoicePreview[]>([]);
+  const [summary, setSummary] = useState<DashboardSummary>(DEMO_SUMMARY);
+  const [recentInvoices, setRecentInvoices] = useState<RecentInvoicePreview[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadDashboard = useCallback(async (asRefresh = false) => {
-    if (asRefresh) {
-      setIsRefreshing(true);
-    } else {
-      setIsLoading(true);
-    }
-    setError(null);
+  const loadDashboard = useCallback(
+    async (asRefresh = false) => {
+      if (!isAuthenticated) {
+        setSummary(DEMO_SUMMARY);
+        setRecentInvoices([]);
+        setError(null);
+        return;
+      }
 
-    try {
-      // PUNTO DE INTEGRACIÓN API (Capitán):
-      // Una vez verificado el endpoint de estadísticas en Swagger,
-      // reemplazar el contenido demo por `await api.get(...)` desde `src/services/api.ts`.
-      await Promise.resolve();
-    } catch {
-      setError('No se pudo actualizar el resumen del dashboard.');
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-    }
-  }, []);
+      if (asRefresh) {
+        setIsRefreshing(true);
+      } else {
+        setIsLoading(true);
+      }
+      setError(null);
+
+      try {
+        const [statsRes, invoicesRes] = await Promise.all([
+          api.get<EstadisticasApiResponse>(DASHBOARD_API_PATHS.STATISTICS),
+          api.get<FacturasListApiResponse>(DASHBOARD_API_PATHS.INVOICES, {
+            params: { pagina: 1, por_pagina: 5 },
+          }),
+        ]);
+
+        const porEstado = statsRes.por_estado ?? {};
+        const issuedCount =
+          (porEstado.aceptado ?? 0) + (porEstado.aceptado_obs ?? 0);
+        const pendingCount = porEstado.enviado ?? 0;
+
+        setSummary({
+          totalInvoices: statsRes.resumen?.facturas ?? 0,
+          issuedInvoices: issuedCount,
+          pendingInvoices: pendingCount,
+          totalBilledAmount: Number(statsRes.resumen?.total ?? 0),
+          isDemoData: false,
+        });
+
+        const list = Array.isArray(invoicesRes.facturas)
+          ? invoicesRes.facturas.map(mapFacturaToPreview)
+          : [];
+        setRecentInvoices(list);
+      } catch (err) {
+        if (isApiClientError(err)) {
+          setError(err.message);
+        } else {
+          setError('No se pudo actualizar el resumen del dashboard.');
+        }
+      } finally {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
+    },
+    [isAuthenticated],
+  );
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const hydrateDashboard = async () => {
+      if (!isAuthenticated) {
+        if (isMounted) {
+          setSummary(DEMO_SUMMARY);
+          setRecentInvoices([]);
+          setError(null);
+        }
+        return;
+      }
+
+      try {
+        const [statsRes, invoicesRes] = await Promise.all([
+          api.get<EstadisticasApiResponse>(DASHBOARD_API_PATHS.STATISTICS),
+          api.get<FacturasListApiResponse>(DASHBOARD_API_PATHS.INVOICES, {
+            params: { pagina: 1, por_pagina: 5 },
+          }),
+        ]);
+
+        if (!isMounted) {
+          return;
+        }
+
+        const porEstado = statsRes.por_estado ?? {};
+        const issuedCount =
+          (porEstado.aceptado ?? 0) + (porEstado.aceptado_obs ?? 0);
+        const pendingCount = porEstado.enviado ?? 0;
+
+        setSummary({
+          totalInvoices: statsRes.resumen?.facturas ?? 0,
+          issuedInvoices: issuedCount,
+          pendingInvoices: pendingCount,
+          totalBilledAmount: Number(statsRes.resumen?.total ?? 0),
+          isDemoData: false,
+        });
+
+        const list = Array.isArray(invoicesRes.facturas)
+          ? invoicesRes.facturas.map(mapFacturaToPreview)
+          : [];
+        setRecentInvoices(list);
+      } catch (err) {
+        if (!isMounted) {
+          return;
+        }
+        if (isApiClientError(err)) {
+          setError(err.message);
+        } else {
+          setError('No se pudo actualizar el resumen del dashboard.');
+        }
+      }
+    };
+
+    void hydrateDashboard();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isAuthenticated]);
 
   const greetingName = user?.name ? `¡Hola, ${user.name}!` : '¡Hola!';
 
@@ -267,12 +384,48 @@ export function DashboardScreen() {
         {recentInvoices.length === 0 ? (
           <EmptyState
             iconName="receipt-outline"
-            title="Sin actividad reciente"
-            description="La API de facturas recientes aún no está conectada. Cuando emitas comprobantes reales, aparecerán aquí."
-            actionLabel="Ir a emisión"
-            onActionPress={() => navigateTo(ROUTES.INVOICES)}
+            title={
+              isAuthenticated
+                ? 'Sin actividad reciente'
+                : 'Inicia sesión para ver tu actividad'
+            }
+            description={
+              isAuthenticated
+                ? 'Cuando emitas comprobantes electrónicos, aparecerán aquí.'
+                : 'Conecta tu cuenta para consultar tus estadísticas y facturas recientes.'
+            }
+            actionLabel={isAuthenticated ? 'Ir a emisión' : 'Iniciar sesión'}
+            onActionPress={() =>
+              navigateTo(isAuthenticated ? ROUTES.INVOICES : ROUTES.LOGIN)
+            }
           />
-        ) : null}
+        ) : (
+          <View style={styles.recentList}>
+            {recentInvoices.map((item, index) => (
+              <View
+                key={item.id}
+                style={[
+                  styles.recentItem,
+                  index < recentInvoices.length - 1 && styles.recentItemBorder,
+                ]}>
+                <View style={styles.recentItemLeft}>
+                  <Text style={styles.recentReference} numberOfLines={1}>
+                    {item.reference}
+                  </Text>
+                  <Text style={styles.recentClient} numberOfLines={1}>
+                    {item.clientName}
+                  </Text>
+                </View>
+                <View style={styles.recentItemRight}>
+                  <Text style={styles.recentAmount}>
+                    {formatCurrencyDOP(item.total)}
+                  </Text>
+                  <Text style={styles.recentStatus}>{item.statusLabel}</Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
       </AppCard>
     </Screen>
   );
@@ -425,5 +578,44 @@ const styles = StyleSheet.create({
   secondaryToolSubtitle: {
     ...typography.caption,
     color: colors.muted,
+  },
+  recentList: {
+    gap: spacing.xs,
+  },
+  recentItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.sm,
+    gap: spacing.sm,
+  },
+  recentItemBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  recentItemLeft: {
+    flex: 1,
+  },
+  recentReference: {
+    ...typography.bodyMedium,
+    color: colors.navy,
+  },
+  recentClient: {
+    ...typography.caption,
+    color: colors.muted,
+    marginTop: 2,
+  },
+  recentItemRight: {
+    alignItems: 'flex-end',
+  },
+  recentAmount: {
+    ...typography.bodyMedium,
+    color: colors.navy,
+  },
+  recentStatus: {
+    ...typography.caption,
+    color: colors.accent,
+    fontWeight: '600',
+    marginTop: 2,
   },
 });

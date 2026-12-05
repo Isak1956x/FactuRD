@@ -23,6 +23,15 @@ export const AUTH_API_PATHS = {
 } as const;
 
 /**
+ * Endpoints de Dashboard (Capitán), confirmados en Swagger.
+ * Auth: `Authorization: <token>` (sin "Bearer").
+ */
+export const DASHBOARD_API_PATHS = {
+  STATISTICS: '/estadisticas', // GET · auth: token
+  INVOICES: '/facturas', // GET · auth: token (?pagina=1&por_pagina=5)
+} as const;
+
+/**
  * Estado de verificación de endpoints por módulo.
  * Ninguna ruta se asume sin confirmación previa en Swagger.
  */
@@ -33,9 +42,9 @@ export const ENDPOINT_VERIFICATION_STATUS = {
     notes: 'Verificado en Swagger: /usuarios, /auth/login, /auth/reset, /auth/cambiar-clave, /auth/logout y /auth/me. Authorization sin "Bearer".',
   },
   dashboard: {
-    verified: false,
+    verified: true,
     owner: 'Capitán - Dashboard',
-    notes: 'VERIFICAR en Swagger: estadísticas disponibles y listado resumido de facturas recientes.',
+    notes: 'Verificado en Swagger: GET /estadisticas y GET /facturas.',
   },
   clientsProducts: {
     verified: false,
