@@ -155,7 +155,7 @@ export function CommunityScreen() {
               onActionPress={refresh}
             />
           ) : (
-            visibleItems.map((item, index) => {
+            visibleItems.map((item) => {
               const isExpanded = expandedId === item.id;
               const detailError = errorFor(item.id);
               const isDetailLoading = isExpanded && !item.details && !detailError;
@@ -165,7 +165,6 @@ export function CommunityScreen() {
                 <View key={item.id} style={styles.item}>
                   <CommunityCard
                     item={item}
-                    featured={section === 'noticias' && index === 0}
                     expanded={isExpanded}
                     onPress={() => toggle(item)}
                     footer={

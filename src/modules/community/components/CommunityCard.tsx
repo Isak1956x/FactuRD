@@ -1,16 +1,15 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { AppButton, AppCard, type AppCardVariant } from '@/components';
+import { AppButton, AppCard } from '@/components';
 import { colors, radius, spacing, typography } from '@/theme';
 
 import { SectionIcon } from './SectionIcon';
-import { SECTION_ICON_SIZES, SECTION_PRESENTATION } from './sections';
+import { CARD_THUMB_SIZE, SECTION_ICON_SIZES, SECTION_PRESENTATION } from './sections';
 import type { CommunityItem } from '../types';
 
 export interface CommunityCardProps {
   item: CommunityItem;
-  featured?: boolean;
   expanded?: boolean;
   onPress?: () => void;
   footer?: React.ReactNode;
@@ -19,16 +18,13 @@ export interface CommunityCardProps {
 /**
  * Solo el encabezado es táctil: el detalle queda fuera del `Pressable` para que
  * botones y campos de texto reciban el toque sin alternar la tarjeta.
+ *
+ * `isActive` cubre hover y press; `expanded` es el estado seleccionado.
  */
-export function CommunityCard({
-  item,
-  featured = false,
-  expanded = false,
-  onPress,
-  footer,
-}: CommunityCardProps) {
+export function CommunityCard({ item, expanded = false, onPress, footer }: CommunityCardProps) {
+  const [isActive, setIsActive] = useState(false);
   const presentation = SECTION_PRESENTATION[item.section];
-  const cardVariant: AppCardVariant = featured ? 'navy' : 'outlined';
+  const cardStyle = expanded ? styles.selected : isActive ? styles.hovered : undefined;
 
   const header = (
     <View style={styles.row}>
@@ -49,36 +45,31 @@ export function CommunityCard({
         <Text style={[styles.badge, { color: presentation.foreground }]}>
           {presentation.label}
         </Text>
-        <Text
-          style={[styles.title, featured && styles.featuredText]}
-          numberOfLines={expanded ? undefined : 2}>
+        <Text style={styles.title} numberOfLines={expanded ? undefined : 2}>
           {item.title}
         </Text>
         {item.summary ? (
-          <Text
-            style={[styles.summary, featured && styles.featuredSoftText]}
-            numberOfLines={expanded ? undefined : 3}>
+          <Text style={styles.summary} numberOfLines={expanded ? undefined : 3}>
             {item.summary}
           </Text>
         ) : null}
-        {item.meta ? (
-          <Text style={[styles.meta, featured && styles.featuredSoftText]}>
-            {item.meta}
-          </Text>
-        ) : null}
+        {item.meta ? <Text style={styles.meta}>{item.meta}</Text> : null}
       </View>
     </View>
   );
 
   return (
-    <AppCard variant={cardVariant}>
+    <AppCard variant="outlined" style={cardStyle}>
       {onPress ? (
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded }}
           accessibilityLabel={`Abrir ${presentation.singular}: ${item.title}`}
           onPress={onPress}
-          style={({ pressed }) => (pressed ? styles.pressed : undefined)}>
+          onPressIn={() => setIsActive(true)}
+          onPressOut={() => setIsActive(false)}
+          onHoverIn={() => setIsActive(true)}
+          onHoverOut={() => setIsActive(false)}>
           {header}
         </Pressable>
       ) : (
@@ -90,13 +81,9 @@ export function CommunityCard({
           {(item.details ?? []).map((detail) => (
             <View key={detail.id} style={styles.detailBlock}>
               {detail.author ? (
-                <Text style={[styles.detailAuthor, featured && styles.featuredSoftText]}>
-                  {detail.author}
-                </Text>
+                <Text style={styles.detailAuthor}>{detail.author}</Text>
               ) : null}
-              <Text style={[styles.detailText, featured && styles.featuredSoftText]}>
-                {detail.text}
-              </Text>
+              <Text style={styles.detailText}>{detail.text}</Text>
             </View>
           ))}
 
@@ -104,7 +91,7 @@ export function CommunityCard({
             <View style={styles.link}>
               <AppButton
                 title="Abrir original"
-                variant={featured ? 'outline' : 'secondary'}
+                variant="secondary"
                 onPress={() => {
                   void Linking.openURL(item.url as string);
                 }}
@@ -125,12 +112,16 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     alignItems: 'flex-start',
   },
-  pressed: {
-    opacity: 0.85,
+  hovered: {
+    backgroundColor: colors.border,
+  },
+  selected: {
+    backgroundColor: colors.borderStrong,
+    borderColor: colors.borderStrong,
   },
   thumb: {
-    width: spacing.xl + spacing.xl,
-    height: spacing.xl + spacing.xl,
+    width: CARD_THUMB_SIZE,
+    height: CARD_THUMB_SIZE,
     borderRadius: radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
@@ -151,12 +142,6 @@ const styles = StyleSheet.create({
   },
   meta: {
     ...typography.caption,
-  },
-  featuredText: {
-    color: colors.white,
-  },
-  featuredSoftText: {
-    color: colors.navySoft,
   },
   details: {
     marginTop: spacing.md,
