@@ -529,6 +529,103 @@ export function InvoicesScreen() {
           disabled={isLoading}
           onPress={clearInvoice}
         />
+
+        <View style={styles.itemsHeader}>
+          <Text style={styles.sectionTitle}>Artículos o servicios</Text>
+
+          <Pressable onPress={addItem} accessibilityRole="button">
+            <Text style={styles.addText}>+ Agregar</Text>
+          </Pressable>
+        </View>
+
+        {items.map((item, index) => (
+          <View key={index} style={styles.itemCard}>
+            <View style={styles.itemHeader}>
+              <Text style={styles.itemTitle}>Artículo {index + 1}</Text>
+
+              {items.length > 1 && (
+                <Pressable
+                  onPress={() => removeItem(index)}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.removeText}>Eliminar</Text>
+                </Pressable>
+              )}
+            </View>
+
+            <AppInput
+              label="Descripción"
+              placeholder="Nombre del producto o servicio"
+              value={item.descripcion}
+              onChangeText={(value) => updateItem(index, "descripcion", value)}
+            />
+
+            <AppInput
+              label="Cantidad"
+              placeholder="Ej. 1"
+              value={item.cantidad}
+              onChangeText={(value) => updateItem(index, "cantidad", value)}
+            />
+
+            <AppInput
+              label="Precio unitario"
+              placeholder="Ej. 500"
+              value={item.precio_unitario}
+              onChangeText={(value) =>
+                updateItem(index, "precio_unitario", value)
+              }
+            />
+
+            <AppInput
+              label="Tasa ITBIS (%)"
+              placeholder="Ej. 18 o 0"
+              value={item.tasa_itbis}
+              onChangeText={(value) => updateItem(index, "tasa_itbis", value)}
+            />
+          </View>
+        ))}
+
+        <View style={styles.summary}>
+          <Text style={styles.sectionTitle}>Resumen de factura</Text>
+
+          <View style={styles.summaryRow}>
+            <Text style={styles.summaryLabel}>Subtotal</Text>
+            <Text style={styles.summaryValue}>RD$ {subtotal.toFixed(2)}</Text>
+          </View>
+
+          <View style={styles.summaryRow}>
+            <Text style={styles.summaryLabel}>ITBIS</Text>
+            <Text style={styles.summaryValue}>RD$ {totalItbis.toFixed(2)}</Text>
+          </View>
+
+          <View style={styles.totalRow}>
+            <Text style={styles.totalLabel}>TOTAL</Text>
+            <Text style={styles.totalValue}>RD$ {total.toFixed(2)}</Text>
+          </View>
+        </View>
+
+        <AppButton
+          title="Emitir factura"
+          loading={isLoading}
+          onPress={handleSubmit}
+        />
+
+        {issuedInvoice && (
+          <View style={styles.result}>
+            <Text style={styles.resultTitle}>Factura procesada</Text>
+
+            <Text>NCF: {issuedInvoice.ncf}</Text>
+            <Text>Estado DGII: {issuedInvoice.estado_dgii}</Text>
+            <Text>Total: RD$ {issuedInvoice.total}</Text>
+            <Text>ID: {issuedInvoice.id}</Text>
+
+            <AppButton
+              title="Consultar estado DGII"
+              loading={isCheckingStatus}
+              onPress={handleCheckStatus}
+            />
+          </View>
+        )}
       </AppCard>
       <Modal
         visible={clientSelectorVisible}
