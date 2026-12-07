@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors, radius, spacing, typography } from '@/theme';
+import { radius, spacing, typography, useTheme } from '@/theme';
 
 type NoticeVariant = 'info' | 'success' | 'warning';
 
@@ -11,18 +11,14 @@ interface NoticeBoxProps {
   variant?: NoticeVariant;
 }
 
-const VARIANTES: Record<
-  NoticeVariant,
-  { fondo: string; color: string; icono: React.ComponentProps<typeof Ionicons>['name'] }
-> = {
-  info: { fondo: colors.primarySoft, color: colors.primary, icono: 'information-circle' },
-  success: { fondo: colors.successSoft, color: colors.success, icono: 'checkmark-circle' },
-  warning: { fondo: colors.warningSoft, color: colors.warning, icono: 'warning' },
-};
-
-/** Mensaje informativo o de éxito (los errores usan `ErrorMessage` compartido). */
 export function NoticeBox({ message, variant = 'info' }: NoticeBoxProps) {
-  const v = VARIANTES[variant];
+  const { colors: themeColors } = useTheme();
+  const v =
+    variant === 'success'
+      ? { fondo: themeColors.successSoft, color: themeColors.success, icono: 'checkmark-circle' as const }
+      : variant === 'warning'
+        ? { fondo: themeColors.warningSoft, color: themeColors.warning, icono: 'warning' as const }
+        : { fondo: themeColors.primarySoft, color: themeColors.primary, icono: 'information-circle' as const };
   return (
     <View accessibilityLiveRegion="polite" style={[styles.container, { backgroundColor: v.fondo }]}>
       <Ionicons name={v.icono} size={20} color={v.color} />

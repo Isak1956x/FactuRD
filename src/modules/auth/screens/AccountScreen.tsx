@@ -1,13 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Image, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Pressable, RefreshControl, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { AppButton, AppCard, AppHeader, ErrorMessage, Loading, Screen } from '@/components';
 import { useAuth } from '@/hooks';
 import { navigateTo, ROUTES } from '@/navigation';
-import { colors, radius, spacing, typography } from '@/theme';
+import { colors, radius, spacing, typography, useTheme } from '@/theme';
 
-import { cerrarSesionApi, obtenerPerfil } from '../services/authService';
+import { cerrarSesionApi, obtenerPerfil, subirFotoPerfil } from '../services/authService';
 import { dejarAvisoParaLogin } from '../services/sessionNotice';
 import type { Usuario } from '../types';
 import { mensajeDeError } from '../utils/validation';
@@ -28,12 +29,14 @@ function iniciales(nombre?: string, apellido?: string): string {
  */
 export function AccountScreen() {
   const { user, signOut } = useAuth();
+  const { isDark, toggleTheme, colors: themeColors } = useTheme();
 
   const [perfil, setPerfil] = useState<Usuario | null>(null);
   const [cargando, setCargando] = useState(true);
   const [refrescando, setRefrescando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cerrando, setCerrando] = useState(false);
+  const [subiendoFoto, setSubiendoFoto] = useState(false);
 
   // Para "Reintentar" y deslizar hacia abajo para refrescar.
   const cargarPerfil = useCallback(async () => {
@@ -90,6 +93,72 @@ export function AccountScreen() {
     ]);
   };
 
+  const seleccionarFotoPerfil = async (origen: 'camara' | 'galeria') => {
+    try {
+      const permiso =
+        origen === 'camara'
+          ? await ImagePicker.requestCameraPermissionsAsync()
+          : await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permiso.granted) {
+        Alert.alert(
+          'Permiso requerido',
+          origen === 'camara'
+            ? 'Autoriza el acceso a la cámara para tomar tu foto de perfil.'
+            : 'Autoriza el acceso a tus fotos para cambiar tu perfil.',
+        );
+        return;
+      }
+
+      const opciones: ImagePicker.ImagePickerOptions = {
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      };
+      const resultado =
+        origen === 'camara'
+          ? await ImagePicker.launchCameraAsync(opciones)
+          : await ImagePicker.launchImageLibraryAsync(opciones);
+      const foto = resultado.canceled ? null : resultado.assets[0];
+      if (!foto) return;
+
+      if (foto.fileSize && foto.fileSize > 6 * 1024 * 1024) {
+        Alert.alert('Imagen muy pesada', 'La foto no puede superar 6 MB.');
+        return;
+      }
+
+      setSubiendoFoto(true);
+      const response = await subirFotoPerfil(foto);
+      if (response.usuario) {
+        setPerfil(response.usuario);
+      } else {
+        await cargarPerfil();
+      }
+      Alert.alert('Foto actualizada', 'Tu foto de perfil se guardó correctamente.');
+    } catch (uploadError) {
+      Alert.alert(
+        'No se pudo subir la foto',
+        mensajeDeError(uploadError),
+      );
+    } finally {
+      setSubiendoFoto(false);
+    }
+  };
+
+  const cambiarFotoPerfil = () => {
+    Alert.alert('Foto de perfil', 'Elige cómo quieres agregarla.', [
+      {
+        text: 'Tomar foto',
+        onPress: () => void seleccionarFotoPerfil('camara'),
+      },
+      {
+        text: 'Elegir de galería',
+        onPress: () => void seleccionarFotoPerfil('galeria'),
+      },
+      { text: 'Cancelar', style: 'cancel' },
+    ]);
+  };
+
   const nombreCompleto = perfil ? `${perfil.nombre} ${perfil.apellido}`.trim() : user?.name;
 
   return (
@@ -112,15 +181,31 @@ export function AccountScreen() {
           ) : null}
 
           <AppCard style={[styles.block, styles.perfil]}>
-            {perfil?.foto_url ? (
-              <Image source={{ uri: perfil.foto_url }} style={styles.avatar} />
-            ) : (
-              <View style={[styles.avatar, styles.avatarVacio]}>
-                <Text style={styles.avatarTexto}>{iniciales(perfil?.nombre, perfil?.apellido)}</Text>
-              </View>
-            )}
-            <Text style={styles.nombre}>{nombreCompleto ?? 'Usuario'}</Text>
-            <Text style={styles.correo}>{perfil?.correo ?? user?.email ?? ''}</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Cambiar foto de perfil"
+              disabled={subiendoFoto}
+              onPress={() => void cambiarFotoPerfil()}>
+              {perfil?.foto_url ? (
+                <Image source={{ uri: perfil.foto_url }} style={styles.avatar} />
+              ) : (
+                <View style={[styles.avatar, styles.avatarVacio, { backgroundColor: themeColors.primarySoft }]}>
+                  <Text style={[styles.avatarTexto, { color: themeColors.primary }]}>
+                    {iniciales(perfil?.nombre, perfil?.apellido)}
+                  </Text>
+                </View>
+              )}
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              disabled={subiendoFoto}
+              onPress={() => void cambiarFotoPerfil()}>
+              <Text style={[styles.photoAction, { color: themeColors.primary }]}>
+                {subiendoFoto ? 'Subiendo foto...' : 'Cambiar foto'}
+              </Text>
+            </Pressable>
+            <Text style={[styles.nombre, { color: themeColors.navy }]}>{nombreCompleto ?? 'Usuario'}</Text>
+            <Text style={[styles.correo, { color: themeColors.muted }]}>{perfil?.correo ?? user?.email ?? ''}</Text>
           </AppCard>
 
           {perfil ? (
@@ -132,17 +217,43 @@ export function AccountScreen() {
           ) : null}
 
           <AppCard style={[styles.block, styles.acciones]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Configurar mi empresa"
+              onPress={() => navigateTo(ROUTES.COMPANY)}
+              style={({ pressed }) => [
+                styles.companyRow,
+                pressed && styles.companyRowPressed,
+              ]}>
+              <View style={[styles.companyIcon, { backgroundColor: themeColors.primarySoft }]}>
+                <Ionicons name="business-outline" size={22} color={themeColors.primary} />
+              </View>
+              <View style={styles.companyTextWrap}>
+                <Text style={[styles.companyTitle, { color: themeColors.navy }]}>Configura tu empresa</Text>
+                <Text style={[styles.companySubtitle, { color: themeColors.muted }]}>
+                  Tus facturas salen con nombre y logo personalizados
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={20} color={themeColors.muted} />
+            </Pressable>
+            <View style={styles.themeRow}>
+              <View style={styles.themeLabelWrap}>
+                <Ionicons name="moon-outline" size={18} color={themeColors.navy} />
+                <Text style={[styles.themeLabel, { color: themeColors.navy }]}>Modo oscuro</Text>
+              </View>
+              <Switch value={isDark} onValueChange={toggleTheme} />
+            </View>
             <AppButton
               title="Cambiar clave"
               variant="outline"
-              leftIcon={<Ionicons name="key-outline" size={18} color={colors.navy} />}
+              leftIcon={<Ionicons name="key-outline" size={18} color={themeColors.navy} />}
               onPress={() => navigateTo(ROUTES.CHANGE_PASSWORD)}
             />
             <AppButton
               title="Cerrar sesión"
               variant="danger"
               loading={cerrando}
-              leftIcon={<Ionicons name="log-out-outline" size={18} color={colors.white} />}
+              leftIcon={<Ionicons name="log-out-outline" size={18} color="#FFFFFF" />}
               onPress={confirmarCerrarSesion}
             />
           </AppCard>
@@ -161,12 +272,13 @@ function Dato({
   etiqueta: string;
   valor: string;
 }) {
+  const { colors: themeColors } = useTheme();
   return (
     <View style={styles.dato}>
-      <Ionicons name={icono} size={18} color={colors.primary} />
+      <Ionicons name={icono} size={18} color={themeColors.primary} />
       <View style={styles.datoTextos}>
-        <Text style={styles.datoEtiqueta}>{etiqueta}</Text>
-        <Text style={styles.datoValor}>{valor}</Text>
+        <Text style={[styles.datoEtiqueta, { color: themeColors.muted }]}>{etiqueta}</Text>
+        <Text style={[styles.datoValor, { color: themeColors.text }]}>{valor}</Text>
       </View>
     </View>
   );
@@ -195,6 +307,11 @@ const styles = StyleSheet.create({
     ...typography.h1,
     color: colors.white,
   },
+  photoAction: {
+    ...typography.caption,
+    fontWeight: '700',
+    marginBottom: spacing.xs,
+  },
   nombre: {
     ...typography.h2,
     textAlign: 'center',
@@ -217,6 +334,47 @@ const styles = StyleSheet.create({
   },
   datoValor: {
     ...typography.bodyMedium,
+  },
+  themeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.xs,
+  },
+  themeLabelWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  themeLabel: {
+    ...typography.bodyMedium,
+    color: colors.navy,
+  },
+  companyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  companyRowPressed: {
+    opacity: 0.75,
+  },
+  companyIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  companyTextWrap: {
+    flex: 1,
+  },
+  companyTitle: {
+    ...typography.bodyMedium,
+  },
+  companySubtitle: {
+    ...typography.caption,
+    marginTop: 2,
   },
   acciones: {
     gap: spacing.sm,

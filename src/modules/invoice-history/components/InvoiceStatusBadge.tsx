@@ -7,7 +7,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { colors, radius, spacing, typography } from '@/theme';
+import { radius, spacing, typography, useTheme } from '@/theme';
 
 import {
   getInvoiceStatusDisplay,
@@ -20,35 +20,20 @@ interface InvoiceStatusBadgeProps {
   style?: StyleProp<ViewStyle>;
 }
 
-const TONE_STYLES: Record<
-  InvoiceStatusTone,
-  { backgroundColor: string; color: string }
-> = {
-  success: {
-    backgroundColor: colors.successSoft,
-    color: colors.success,
-  },
-  warning: {
-    backgroundColor: colors.warningSoft,
-    color: colors.warning,
-  },
-  danger: {
-    backgroundColor: colors.dangerSoft,
-    color: colors.danger,
-  },
-  neutral: {
-    backgroundColor: colors.navySoft,
-    color: colors.muted,
-  },
-};
-
 export function InvoiceStatusBadge({
   status,
   anulada,
   style,
 }: InvoiceStatusBadgeProps) {
+  const { colors: themeColors } = useTheme();
   const display = getInvoiceStatusDisplay(status, anulada);
-  const palette = TONE_STYLES[display.tone];
+  const palettes: Record<InvoiceStatusTone, { backgroundColor: string; color: string }> = {
+    success: { backgroundColor: themeColors.successSoft, color: themeColors.success },
+    warning: { backgroundColor: themeColors.warningSoft, color: themeColors.warning },
+    danger: { backgroundColor: themeColors.dangerSoft, color: themeColors.danger },
+    neutral: { backgroundColor: themeColors.navySoft, color: themeColors.muted },
+  };
+  const palette = palettes[display.tone];
 
   return (
     <View

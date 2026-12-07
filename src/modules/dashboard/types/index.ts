@@ -6,7 +6,26 @@ export interface DashboardSummary {
   issuedInvoices: number;
   pendingInvoices: number;
   totalBilledAmount: number;
+  totalItbis: number;
   isDemoData: boolean;
+  porEstado: Record<string, number>;
+  porTipo: InvoiceTypeSummary[];
+}
+
+export interface InvoiceTypeSummary {
+  tipo_ecf: string;
+  nombre: string;
+  cantidad: number;
+  total: number;
+  itbis: number;
+}
+
+export interface InvoiceTypeCatalogResponse {
+  ok: boolean;
+  items: {
+    codigo: string;
+    nombre: string;
+  }[];
 }
 
 export interface RecentInvoicePreview {
@@ -30,6 +49,7 @@ export interface EstadisticasApiResponse {
     borradores: number;
   };
   por_estado: Record<string, number>;
+  por_tipo?: InvoiceTypeSummary[];
 }
 
 export interface FacturaApiItem {

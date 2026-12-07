@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors, radius, spacing, typography } from '@/theme';
+import { colors, radius, spacing, typography, useTheme } from '@/theme';
 
 import { SectionIcon } from './SectionIcon';
 import { COMMUNITY_SECTIONS, SECTION_ICON_SIZES, SECTION_PRESENTATION } from './sections';
@@ -13,6 +13,7 @@ export interface SectionFilterProps {
 }
 
 export function SectionFilter({ selected, onSelect }: SectionFilterProps) {
+  const { colors: themeColors } = useTheme();
   return (
     <View style={styles.row}>
       {COMMUNITY_SECTIONS.map((section) => {
@@ -29,16 +30,22 @@ export function SectionFilter({ selected, onSelect }: SectionFilterProps) {
             onPress={() => onSelect(section)}
             style={({ pressed }) => [
               styles.chip,
-              isActive && styles.chipActive,
+              { backgroundColor: themeColors.white, borderColor: themeColors.border },
+              isActive && { backgroundColor: themeColors.primary, borderColor: themeColors.primary },
               pressed && !isActive && styles.chipPressed,
             ]}>
             <View style={styles.chipContent}>
               <SectionIcon
                 section={section}
                 size={SECTION_ICON_SIZES.filter}
-                color={isActive ? colors.white : presentation.foreground}
+                color={isActive ? '#FFFFFF' : presentation.foreground}
               />
-              <Text style={[styles.chipText, isActive && styles.chipTextActive]}>
+              <Text
+                style={[
+                  styles.chipText,
+                  { color: themeColors.navy },
+                  isActive && styles.chipTextActive,
+                ]}>
                 {presentation.label}
               </Text>
             </View>

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { colors, spacing, typography } from '@/theme';
+import { colors, spacing, typography, useTheme } from '@/theme';
 
 interface TextLinkProps {
   /** Texto normal antes del enlace (opcional). */
@@ -13,16 +13,17 @@ interface TextLinkProps {
 
 /** Enlace de texto simple, ej. "¿No tienes cuenta? Regístrate". */
 export function TextLink({ prefix, label, onPress, disabled = false }: TextLinkProps) {
+  const { colors: themeColors } = useTheme();
   return (
     <View style={styles.row}>
-      {prefix ? <Text style={styles.prefix}>{prefix} </Text> : null}
+      {prefix ? <Text style={[styles.prefix, { color: themeColors.muted }]}>{prefix} </Text> : null}
       <Pressable
         accessibilityRole="link"
         disabled={disabled}
         hitSlop={8}
         onPress={onPress}
         style={({ pressed }) => [pressed && styles.pressed, disabled && styles.disabled]}>
-        <Text style={styles.link}>{label}</Text>
+        <Text style={[styles.link, { color: themeColors.primary }]}>{label}</Text>
       </Pressable>
     </View>
   );

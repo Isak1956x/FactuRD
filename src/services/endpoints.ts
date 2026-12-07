@@ -31,6 +31,10 @@ export const DASHBOARD_API_PATHS = {
   INVOICES: '/facturas', // GET · auth: token (?pagina=1&por_pagina=5)
 } as const;
 
+export const CATALOG_API_PATHS = {
+  ECF_TYPES: '/catalogos/tipos_ecf', // GET · auth: matrícula o token
+} as const;
+
 /**
  * Estado de verificación de endpoints por módulo.
  * Ninguna ruta se asume sin confirmación previa en Swagger.
@@ -44,7 +48,7 @@ export const ENDPOINT_VERIFICATION_STATUS = {
   dashboard: {
     verified: true,
     owner: 'Capitán - Dashboard',
-    notes: 'Verificado en Swagger: GET /estadisticas y GET /facturas.',
+    notes: 'Verificado en Swagger: GET /estadisticas, GET /facturas y GET /catalogos/tipos_ecf.',
   },
   clientsProducts: {
     verified: false,
@@ -60,11 +64,6 @@ export const ENDPOINT_VERIFICATION_STATUS = {
     verified: false,
     owner: 'Integrante 5 - Historial de facturas',
     notes: 'VERIFICAR en Swagger: listado, detalle por comprobante, filtros y estados reales.',
-  },
-  cameraNotes: {
-    verified: false,
-    owner: 'Integrante 6 - Cámara y notas',
-    notes: 'VERIFICAR en Swagger: soporte multipart/form-data, tamaño máx. (6 MB), GPS y alcance local/API.',
   },
   community: {
     verified: false,

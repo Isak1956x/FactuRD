@@ -3,7 +3,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { AppCard } from '@/components';
-import { colors, spacing, typography } from '@/theme';
+import { colors, spacing, typography, useTheme } from '@/theme';
 import { formatCurrencyDOP } from '@/utils';
 
 import type { Invoice } from '../types';
@@ -19,6 +19,7 @@ interface InvoiceCardProps {
 }
 
 export function InvoiceCard({ invoice, onPress }: InvoiceCardProps) {
+  const { colors: themeColors } = useTheme();
   const receptorName =
     invoice.receptor?.razon_social?.trim() || 'Consumidor final';
   const typeLabel = formatInvoiceType(invoice.tipo_ecf, invoice.tipo_nombre);
@@ -33,10 +34,10 @@ export function InvoiceCard({ invoice, onPress }: InvoiceCardProps) {
       style={styles.card}>
       <View style={styles.topRow}>
         <View style={styles.identity}>
-          <Text style={styles.ncf} numberOfLines={1}>
+          <Text style={[styles.ncf, { color: themeColors.navy }]} numberOfLines={1}>
             {invoice.ncf}
           </Text>
-          <Text style={styles.type} numberOfLines={1}>
+          <Text style={[styles.type, { color: themeColors.muted }]} numberOfLines={1}>
             {typeLabel}
           </Text>
         </View>
@@ -47,34 +48,34 @@ export function InvoiceCard({ invoice, onPress }: InvoiceCardProps) {
       </View>
 
       <View>
-        <Text style={styles.receptor} numberOfLines={1}>
+        <Text style={[styles.receptor, { color: themeColors.text }]} numberOfLines={1}>
           {receptorName}
         </Text>
         {rnc ? (
-          <Text style={styles.rnc} numberOfLines={1}>
+          <Text style={[styles.rnc, { color: themeColors.muted }]} numberOfLines={1}>
             RNC {rnc}
           </Text>
         ) : null}
       </View>
 
-      <View style={styles.bottomRow}>
+      <View style={[styles.bottomRow, { borderTopColor: themeColors.border }]}>
         <View style={styles.dateRow}>
           <Ionicons
             name="calendar-outline"
             size={14}
-            color={colors.muted}
+            color={themeColors.muted}
           />
-          <Text style={styles.date} numberOfLines={1}>
+          <Text style={[styles.date, { color: themeColors.muted }]} numberOfLines={1}>
             {formatInvoiceDate(invoice.fecha_emision)}
           </Text>
         </View>
 
         <View style={styles.totalRow}>
-          <Text style={styles.total}>{formatCurrencyDOP(invoice.total)}</Text>
+          <Text style={[styles.total, { color: themeColors.navy }]}>{formatCurrencyDOP(invoice.total)}</Text>
           <Ionicons
             name="chevron-forward"
             size={18}
-            color={colors.muted}
+            color={themeColors.muted}
           />
         </View>
       </View>

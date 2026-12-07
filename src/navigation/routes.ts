@@ -18,10 +18,10 @@ export const ROUTES = {
   INVOICE_HISTORY: '/invoice-history',
   /** Tab: Comunidad y contenido */
   COMMUNITY: '/community',
-  /** Stack: Cámara y notas */
-  CAMERA_NOTES: '/camera-notes',
   /** Stack: Perfil y cuenta */
   ACCOUNT: '/account',
+  /** Stack: Datos y logo de la empresa */
+  COMPANY: '/company',
   /** Stack: Inicio de sesión */
   LOGIN: '/login',
   /** Stack: Registro de usuario (Auth) */

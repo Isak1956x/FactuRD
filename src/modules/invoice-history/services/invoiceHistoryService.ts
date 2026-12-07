@@ -1,11 +1,15 @@
 import { api, isApiClientError } from '@/services';
+import type { ImagePickerAsset } from 'expo-image-picker';
+import { appendImageAsset } from '@/services/imageUpload';
 
 import type {
   InvoiceDetailResponse,
   InvoiceListResponse,
+  InvoiceAttachment,
   InvoiceShareResponse,
   InvoiceStatusResponse,
 } from '../types';
+import { resolveApiUrl } from '../utils/invoiceFormatters';
 
 export interface FetchInvoicesParams {
   tipoEcf?: string;
@@ -40,6 +44,28 @@ export async function fetchInvoiceById(
   );
 }
 
+export async function fetchInvoicePdf(url: string): Promise<ArrayBuffer> {
+  const resolvedUrl = resolveApiUrl(url);
+  if (!resolvedUrl) {
+    throw new Error('El enlace del PDF no está disponible.');
+  }
+
+  if (new URL(resolvedUrl).origin !== new URL(api.baseUrl).origin) {
+    throw new Error('El enlace del PDF no pertenece al servidor de FactuRD.');
+  }
+
+  const pdf = await api.get<ArrayBuffer>(resolvedUrl, {
+    headers: { Accept: 'application/pdf' },
+    responseType: 'arrayBuffer',
+  });
+
+  if (pdf.byteLength === 0) {
+    throw new Error('El servidor devolvió un PDF vacío.');
+  }
+
+  return pdf;
+}
+
 export async function fetchInvoiceStatus(
   id: string,
   signal?: AbortSignal,
@@ -58,6 +84,26 @@ export async function createInvoiceShareLink(
     `/facturas/${encodeURIComponent(id)}/compartir`,
     { horas },
   );
+}
+
+export async function uploadInvoiceAttachment(
+  id: string,
+  asset: ImagePickerAsset,
+  categoria: 'recibo' | 'firma' | 'foto' | 'otro' = 'foto',
+): Promise<{ ok: boolean; adjunto: InvoiceAttachment }> {
+  const form = new FormData();
+  appendImageAsset(form, 'archivo', asset, 'adjunto.jpg');
+  form.append('categoria', categoria);
+  form.append('descripcion', 'Foto adjunta desde FactuRD');
+
+  const response = await api.post<{ ok: boolean; adjunto: InvoiceAttachment }>(
+    `/facturas/${encodeURIComponent(id)}/adjuntos`,
+    form,
+  );
+  if (!response.ok || !response.adjunto) {
+    throw new Error('El servidor no confirmó el guardado del adjunto.');
+  }
+  return response;
 }
 
 /**

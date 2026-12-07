@@ -1,10 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
+import { File, Paths } from 'expo-file-system';
+import * as ImagePicker from 'expo-image-picker';
 import React, { useCallback, useState } from 'react';
 import {
+  Alert,
   Image,
   Linking,
   Modal,
   Pressable,
+  Platform,
   ScrollView,
   Share,
   StyleSheet,
@@ -19,7 +23,7 @@ import {
   ErrorMessage,
   Loading,
 } from '@/components';
-import { colors, radius, spacing, typography } from '@/theme';
+import { colors, radius, spacing, typography, useTheme } from '@/theme';
 import { formatCurrencyDOP } from '@/utils';
 
 import { useInvoiceDetail } from '../hooks/useInvoiceDetail';
@@ -32,6 +36,10 @@ import {
   formatPaymentType,
   resolveApiUrl,
 } from '../utils/invoiceFormatters';
+import {
+  fetchInvoicePdf,
+  uploadInvoiceAttachment,
+} from '../services/invoiceHistoryService';
 import { InvoiceItemsList } from './InvoiceItemsList';
 import { InvoiceLocationMap } from './InvoiceLocationMap';
 import { InvoiceStatusBadge } from './InvoiceStatusBadge';
@@ -49,6 +57,7 @@ interface DetailRowProps {
 }
 
 function DetailRow({ label, value, mono }: DetailRowProps) {
+  const { colors: themeColors } = useTheme();
   const text =
     value === null || value === undefined || String(value).trim() === ''
       ? '—'
@@ -56,8 +65,15 @@ function DetailRow({ label, value, mono }: DetailRowProps) {
 
   return (
     <View style={styles.detailRow}>
-      <Text style={styles.detailLabel}>{label}</Text>
-      <Text style={[styles.detailValue, mono && styles.mono]}>{text}</Text>
+      <Text style={[styles.detailLabel, { color: themeColors.muted }]}>{label}</Text>
+      <Text
+        style={[
+          styles.detailValue,
+          mono && styles.mono,
+          { color: themeColors.text },
+        ]}>
+        {text}
+      </Text>
     </View>
   );
 }
@@ -69,9 +85,10 @@ function Section({
   title: string;
   children: React.ReactNode;
 }) {
+  const { colors: themeColors } = useTheme();
   return (
     <View style={styles.section}>
-      <Text style={styles.sectionTitle}>{title}</Text>
+      <Text style={[styles.sectionTitle, { color: themeColors.navy }]}>{title}</Text>
       {children}
     </View>
   );
@@ -82,6 +99,7 @@ export function InvoiceDetailModal({
   invoiceId,
   onClose,
 }: InvoiceDetailModalProps) {
+  const { colors: themeColors } = useTheme();
   const insets = useSafeAreaInsets();
   const {
     invoice,
@@ -101,6 +119,8 @@ export function InvoiceDetailModal({
   } = useInvoiceDetail(invoiceId, visible);
 
   const [actionError, setActionError] = useState<string | null>(null);
+  const [isUploadingAttachment, setIsUploadingAttachment] = useState(false);
+  const [isOpeningPdf, setIsOpeningPdf] = useState(false);
 
   const handleClose = () => {
     setActionError(null);
@@ -122,6 +142,49 @@ export function InvoiceDetailModal({
       setActionError('No se pudo abrir el enlace.');
     }
   }, []);
+
+  const handleOpenPdf = useCallback(async () => {
+    if (!invoice?.pdf_url) {
+      setActionError('El enlace del PDF no está disponible.');
+      return;
+    }
+
+    setActionError(null);
+    setIsOpeningPdf(true);
+    try {
+      const contents = await fetchInvoicePdf(invoice.pdf_url);
+      if (Platform.OS === 'web') {
+        const pdfUrl = URL.createObjectURL(
+          new Blob([contents], { type: 'application/pdf' }),
+        );
+        await Linking.openURL(pdfUrl);
+        return;
+      }
+
+      const safeInvoiceName = (invoice.ncf || invoice.id).replace(
+        /[^a-zA-Z0-9._-]/g,
+        '-',
+      );
+      const pdfFile = new File(
+        Paths.cache,
+        `facturd-${safeInvoiceName}-${Date.now()}.pdf`,
+      );
+      await pdfFile.write(contents);
+      if (!(await File.canPreview(pdfFile, { mimeType: 'application/pdf' }))) {
+        throw new Error('Este dispositivo no tiene una aplicación compatible para abrir PDF.');
+      }
+      await File.preview(pdfFile, {
+        title: `Factura ${invoice.ncf}`,
+        mimeType: 'application/pdf',
+      });
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : 'No se pudo abrir el PDF.',
+      );
+    } finally {
+      setIsOpeningPdf(false);
+    }
+  }, [invoice]);
 
 
   const shareUrl = async (url: string) => {
@@ -145,34 +208,112 @@ export function InvoiceDetailModal({
     }
   };
 
+  const pickAttachment = async (useCamera: boolean) => {
+    if (!invoice?.id || isUploadingAttachment) return;
+    if ((invoice.adjuntos?.length ?? 0) >= 5) {
+      setActionError('Esta factura ya tiene el máximo de 5 adjuntos.');
+      return;
+    }
+
+    try {
+      setActionError(null);
+      const permission = useCamera
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        setActionError(
+          useCamera
+            ? 'Permite el acceso a la cámara para tomar una foto.'
+            : 'Permite el acceso a tus fotos para adjuntar una imagen.',
+        );
+        return;
+      }
+
+      const result = useCamera
+        ? await ImagePicker.launchCameraAsync({
+            mediaTypes: ['images'],
+            allowsEditing: true,
+            quality: 0.8,
+          })
+        : await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ['images'],
+            allowsEditing: true,
+            quality: 0.8,
+          });
+      if (result.canceled || !result.assets[0]) return;
+
+      const asset = result.assets[0];
+      if (asset.fileSize && asset.fileSize > 6 * 1024 * 1024) {
+        setActionError('La imagen supera el límite de 6 MB.');
+        return;
+      }
+
+      setIsUploadingAttachment(true);
+      await uploadInvoiceAttachment(invoice.id, asset);
+      retry();
+    } catch (error) {
+      setActionError(
+        error instanceof Error
+          ? error.message
+          : 'No se pudo adjuntar la imagen a la factura.',
+      );
+    } finally {
+      setIsUploadingAttachment(false);
+    }
+  };
+
+  const handleAddAttachment = () => {
+    Alert.alert('Adjuntar foto', 'Elige cómo quieres agregar la evidencia.', [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Cámara', onPress: () => void pickAttachment(true) },
+      { text: 'Galería', onPress: () => void pickAttachment(false) },
+    ]);
+  };
+
   const renderAttachment = (attachment: InvoiceAttachment) => {
     const attachmentUrl = resolveApiUrl(attachment.url);
     const isImage = attachment.mime?.startsWith('image/');
 
     return (
-      <View key={attachment.id} style={styles.attachmentRow}>
+      <View
+        key={attachment.id}
+        style={[
+          styles.attachmentRow,
+          { borderBottomColor: themeColors.border },
+        ]}>
         {isImage && attachmentUrl ? (
           <Image
             source={{ uri: attachmentUrl }}
-            style={styles.attachmentThumb}
+            style={[
+              styles.attachmentThumb,
+              { backgroundColor: themeColors.navySoft },
+            ]}
           />
         ) : (
-          <View style={styles.attachmentIcon}>
+          <View
+            style={[
+              styles.attachmentIcon,
+              { backgroundColor: themeColors.primarySoft },
+            ]}>
             <Ionicons
               name="document-attach-outline"
               size={20}
-              color={colors.primary}
+              color={themeColors.primary}
             />
           </View>
         )}
 
         <View style={styles.attachmentInfo}>
-          <Text style={styles.attachmentTitle} numberOfLines={1}>
+          <Text
+            style={[styles.attachmentTitle, { color: themeColors.text }]}
+            numberOfLines={1}>
             {attachment.descripcion?.trim() ||
               attachment.categoria ||
               'Adjunto'}
           </Text>
-          <Text style={styles.attachmentMeta} numberOfLines={1}>
+          <Text
+            style={[styles.attachmentMeta, { color: themeColors.muted }]}
+            numberOfLines={1}>
             {attachment.mime || 'Archivo'}
           </Text>
         </View>
@@ -183,12 +324,13 @@ export function InvoiceDetailModal({
           onPress={() => void handleOpenUrl(attachmentUrl)}
           style={({ pressed }) => [
             styles.attachmentAction,
+            { backgroundColor: themeColors.primarySoft },
             pressed && styles.pressed,
           ]}>
           <Ionicons
             name="open-outline"
             size={18}
-            color={colors.primary}
+            color={themeColors.primary}
           />
         </Pressable>
       </View>
@@ -214,12 +356,12 @@ export function InvoiceDetailModal({
         <View
           style={[
             styles.sheet,
-            { paddingBottom: Math.max(insets.bottom, spacing.md) },
+            { backgroundColor: themeColors.white, paddingBottom: Math.max(insets.bottom, spacing.md) },
           ]}>
-          <View style={styles.sheetHeader}>
+          <View style={[styles.sheetHeader, { borderBottomColor: themeColors.border }]}>
             <View style={styles.sheetTitleBlock}>
-              <Text style={styles.sheetTitle}>Detalle de factura</Text>
-              <Text style={styles.sheetSubtitle} numberOfLines={1}>
+              <Text style={[styles.sheetTitle, { color: themeColors.navy }]}>Detalle de factura</Text>
+              <Text style={[styles.sheetSubtitle, { color: themeColors.muted }]} numberOfLines={1}>
                 {invoice?.ncf ?? 'Cargando comprobante...'}
               </Text>
             </View>
@@ -230,9 +372,10 @@ export function InvoiceDetailModal({
               onPress={handleClose}
               style={({ pressed }) => [
                 styles.closeButton,
+                { backgroundColor: themeColors.primarySoft },
                 pressed && styles.pressed,
               ]}>
-              <Ionicons name="close" size={20} color={colors.navy} />
+              <Ionicons name="close" size={20} color={themeColors.navy} />
             </Pressable>
           </View>
 
@@ -254,10 +397,10 @@ export function InvoiceDetailModal({
               <AppCard variant="soft" style={styles.summaryCard}>
                 <View style={styles.summaryTop}>
                   <View style={styles.summaryIdentity}>
-                    <Text style={styles.ncf} numberOfLines={1}>
+                    <Text style={[styles.ncf, { color: themeColors.navy }]} numberOfLines={1}>
                       {invoice.ncf}
                     </Text>
-                    <Text style={styles.summaryType} numberOfLines={2}>
+                    <Text style={[styles.summaryType, { color: themeColors.muted }]} numberOfLines={2}>
                       {formatInvoiceType(
                         invoice.tipo_ecf,
                         invoice.tipo_nombre,
@@ -343,7 +486,12 @@ export function InvoiceDetailModal({
                     anulada={invoice.anulada}
                   />
                   {status?.nombre_estado ? (
-                    <Text style={styles.statusName} numberOfLines={2}>
+                    <Text
+                      style={[
+                        styles.statusName,
+                        { color: themeColors.text },
+                      ]}
+                      numberOfLines={2}>
                       {status.nombre_estado}
                     </Text>
                   ) : null}
@@ -392,7 +540,9 @@ export function InvoiceDetailModal({
 
               {invoice.notas?.trim() ? (
                 <Section title="Notas">
-                  <Text style={styles.bodyText}>{invoice.notas}</Text>
+                  <Text style={[styles.bodyText, { color: themeColors.text }]}>
+                    {invoice.notas}
+                  </Text>
                 </Section>
               ) : null}
 
@@ -448,18 +598,53 @@ export function InvoiceDetailModal({
                 <Section
                   title={`Adjuntos (${invoice.adjuntos.length})`}>
                   {invoice.adjuntos.map(renderAttachment)}
+                  <AppButton
+                    title="Adjuntar foto"
+                    variant="secondary"
+                    loading={isUploadingAttachment}
+                    disabled={isUploadingAttachment || invoice.adjuntos.length >= 5}
+                    onPress={handleAddAttachment}
+                    style={styles.sectionButton}
+                  />
                 </Section>
-              ) : null}
+              ) : (
+                <Section title="Adjuntos">
+                  <Text style={[styles.bodyText, { color: themeColors.text }]}>
+                    Añade una foto o evidencia vinculada a esta factura.
+                  </Text>
+                  <AppButton
+                    title="Adjuntar foto"
+                    variant="secondary"
+                    loading={isUploadingAttachment}
+                    disabled={isUploadingAttachment}
+                    onPress={handleAddAttachment}
+                    style={styles.sectionButton}
+                  />
+                </Section>
+              )}
 
               {invoice.qr_url ? (
                 <Section title="Verificación DGII">
-                  <Text style={styles.bodyText}>
+                  <Text style={[styles.bodyText, { color: themeColors.text }]}>
                     Consulta el timbre de esta factura en el portal de DGII.
                   </Text>
                   <AppButton
                     title="Abrir consulta DGII"
                     variant="outline"
                     onPress={() => void handleOpenUrl(invoice.qr_url)}
+                    style={styles.sectionButton}
+                  />
+                </Section>
+              ) : null}
+
+              {invoice.pdf_url ? (
+                <Section title="Documento">
+                  <AppButton
+                    title="Abrir PDF"
+                    loading={isOpeningPdf}
+                    disabled={isOpeningPdf}
+                    variant="secondary"
+                    onPress={() => void handleOpenPdf()}
                     style={styles.sectionButton}
                   />
                 </Section>
@@ -691,7 +876,6 @@ const styles = StyleSheet.create({
   },
   statusName: {
     ...typography.bodyMedium,
-    color: colors.text,
     flexShrink: 1,
   },
   pollingHint: {

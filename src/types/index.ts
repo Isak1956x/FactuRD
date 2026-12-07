@@ -9,8 +9,11 @@
 export type {
   ApiErrorCode,
   ApiErrorData,
+  ApiErrorResponse,
   ApiRequestOptions,
+  ApiResponseBase,
   HttpMethod,
+  RateLimitErrorResponse,
 } from './api';
 
 export interface AuthUserSummary {

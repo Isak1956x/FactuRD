@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors, radius, spacing, typography } from '@/theme';
+import { colors, radius, spacing, typography, useTheme } from '@/theme';
 import { AppButton } from './AppButton';
 
 export interface ErrorMessageProps {
@@ -25,15 +25,21 @@ export function ErrorMessage({
   compact = false,
   style,
 }: ErrorMessageProps) {
+  const { colors: themeColors } = useTheme();
   return (
     <View
       accessibilityRole="alert"
-      style={[styles.container, compact && styles.compact, style]}>
+      style={[
+        styles.container,
+        { backgroundColor: themeColors.dangerSoft, borderColor: themeColors.danger },
+        compact && styles.compact,
+        style,
+      ]}>
       <View style={styles.headerRow}>
-        <Ionicons name="alert-circle" size={20} color={colors.danger} />
-        <Text style={styles.title}>{title}</Text>
+        <Ionicons name="alert-circle" size={20} color={themeColors.danger} />
+        <Text style={[styles.title, { color: themeColors.danger }]}>{title}</Text>
       </View>
-      <Text style={styles.message}>{message}</Text>
+      <Text style={[styles.message, { color: themeColors.text }]}>{message}</Text>
       {onRetry ? (
         <View style={styles.retryWrapper}>
           <AppButton

@@ -12,7 +12,7 @@ import type {
   InvoiceStatusResponse,
 } from '../types';
 
-const STATUS_POLL_INTERVAL_MS = 20000;
+const STATUS_POLL_INTERVAL_MS = 3000;
 
 export function useInvoiceDetail(invoiceId: string | null, visible: boolean) {
   const [invoice, setInvoice] = useState<Invoice | null>(null);
@@ -164,7 +164,8 @@ export function useInvoiceDetail(invoiceId: string | null, visible: boolean) {
     }
   }, [invoiceId]);
 
-  const isFinalStatus = status?.es_final ?? true;
+  const isFinalStatus =
+    status?.es_final ?? (invoice ? invoice.estado_dgii !== 'enviado' : true);
 
   useEffect(() => {
     if (!visible || !invoiceId || isLoading || isFinalStatus) {

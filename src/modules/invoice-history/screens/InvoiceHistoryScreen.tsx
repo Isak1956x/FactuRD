@@ -19,7 +19,7 @@ import {
   Loading,
   Screen,
 } from '@/components';
-import { colors, radius, spacing, typography } from '@/theme';
+import { colors, radius, spacing, typography, useTheme } from '@/theme';
 
 import {
   InvoiceCard,
@@ -34,6 +34,7 @@ function InvoiceSeparator() {
 }
 
 export function InvoiceHistoryScreen() {
+  const { colors: themeColors } = useTheme();
   const insets = useSafeAreaInsets();
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(
     null,
@@ -91,16 +92,17 @@ export function InvoiceHistoryScreen() {
               onPress={refresh}
               style={({ pressed }) => [
                 styles.headerAction,
+                { backgroundColor: themeColors.white, borderColor: themeColors.border },
                 (isLoading || isRefreshing) && styles.headerActionDisabled,
                 pressed && styles.pressed,
               ]}>
               {isRefreshing ? (
-                <ActivityIndicator size="small" color={colors.primary} />
+                <ActivityIndicator size="small" color={themeColors.primary} />
               ) : (
                 <Ionicons
                   name="refresh-outline"
                   size={20}
-                  color={colors.navy}
+                  color={themeColors.navy}
                 />
               )}
             </Pressable>
@@ -113,13 +115,13 @@ export function InvoiceHistoryScreen() {
         />
 
         <View style={styles.resultsRow}>
-          <Text style={styles.resultsText}>
+          <Text style={[styles.resultsText, { color: themeColors.muted }]}>
             {isLoading
               ? 'Buscando facturas...'
               : `${total} ${total === 1 ? 'factura' : 'facturas'}`}
           </Text>
           {selectedType ? (
-            <Text style={styles.resultsHint}>Filtro por tipo activo</Text>
+            <Text style={[styles.resultsHint, { color: themeColors.primary }]}>Filtro por tipo activo</Text>
           ) : null}
         </View>
 
@@ -142,6 +144,11 @@ export function InvoiceHistoryScreen() {
       selectedType,
       setSelectedType,
       total,
+      themeColors.border,
+      themeColors.muted,
+      themeColors.navy,
+      themeColors.primary,
+      themeColors.white,
     ],
   );
 

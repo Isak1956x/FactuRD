@@ -4,11 +4,12 @@ import { BackHandler, StyleSheet } from 'react-native';
 
 import { AppButton, AppCard, AppHeader, AppInput, ErrorMessage, Screen } from '@/components';
 import { useAuth } from '@/hooks';
+import { isApiClientError } from '@/services';
 import { spacing } from '@/theme';
 
 import { NoticeBox, TextLink } from '../components';
 import { CLAVE_MIN_LENGTH } from '../config';
-import { cambiarClave, cerrarSesionApi } from '../services/authService';
+import { cambiarClave, cerrarSesionApi, obtenerPerfil } from '../services/authService';
 import { marcarDebeCambiarClave, useBanderaCambioClave } from '../services/passwordChangeFlag';
 import { mensajeDeError, validarClave, validarConfirmacion } from '../utils/validation';
 
@@ -70,12 +71,26 @@ export function ChangePasswordScreen() {
       setForm({ actual: '', nueva: '', confirmacion: '' });
 
       if (debeCambiar) {
-        // Al quitar la bandera, el navegador raíz abre la app automáticamente.
         await marcarDebeCambiarClave(false);
+        router.replace('/');
         return;
       }
       setExito(respuesta.mensaje ?? 'Tu clave se actualizó correctamente.');
     } catch (error) {
+      if (!debeCambiar && isApiClientError(error) && error.status === 401) {
+        try {
+          await obtenerPerfil();
+          setErrorApi('La clave actual no es correcta. Verifícala e intenta nuevamente.');
+        } catch (sessionError) {
+          if (isApiClientError(sessionError) && sessionError.status === 401) {
+            await signOut();
+            router.replace('/login');
+          } else {
+            setErrorApi(mensajeDeError(sessionError));
+          }
+        }
+        return;
+      }
       setErrorApi(mensajeDeError(error));
     } finally {
       setCargando(false);

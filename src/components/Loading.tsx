@@ -8,7 +8,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { colors, spacing, typography } from '@/theme';
+import { colors, spacing, typography, useTheme } from '@/theme';
 
 export interface LoadingProps {
   message?: string;
@@ -26,13 +26,18 @@ export function Loading({
   size = 'large',
   style,
 }: LoadingProps) {
+  const { colors: themeColors } = useTheme();
   return (
     <View
       accessibilityRole="progressbar"
       accessibilityLabel={message}
-      style={[styles.container, fullScreen && styles.fullScreen, style]}>
-      <ActivityIndicator size={size} color={colors.primary} />
-      {message ? <Text style={styles.message}>{message}</Text> : null}
+      style={[
+        styles.container,
+        fullScreen && [styles.fullScreen, { backgroundColor: themeColors.background }],
+        style,
+      ]}>
+      <ActivityIndicator size={size} color={themeColors.primary} />
+      {message ? <Text style={[styles.message, { color: themeColors.muted }]}>{message}</Text> : null}
     </View>
   );
 }

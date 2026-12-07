@@ -3,7 +3,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { AppCard } from '@/components';
-import { colors, radius, spacing, typography } from '@/theme';
+import { colors, radius, spacing, typography, useTheme } from '@/theme';
 
 interface QuickActionCardProps {
   title: string;
@@ -18,22 +18,26 @@ export function QuickActionCard({
   title,
   subtitle,
   iconName,
-  accentColor = colors.primary,
-  accentBackground = colors.primarySoft,
+  accentColor,
+  accentBackground,
   onPress,
 }: QuickActionCardProps) {
+  const { colors: themeColors } = useTheme();
+  const resolvedColor = accentColor ?? themeColors.primary;
+  const resolvedBg = accentBackground ?? themeColors.primarySoft;
+
   return (
     <AppCard
       onPress={onPress}
       accessibilityLabel={`${title}: ${subtitle}`}
       style={styles.card}>
-      <View style={[styles.iconBox, { backgroundColor: accentBackground }]}>
-        <Ionicons name={iconName} size={22} color={accentColor} />
+      <View style={[styles.iconBox, { backgroundColor: resolvedBg }]}>
+        <Ionicons name={iconName} size={22} color={resolvedColor} />
       </View>
-      <Text style={styles.title} numberOfLines={1}>
+      <Text style={[styles.title, { color: themeColors.navy }]} numberOfLines={1}>
         {title}
       </Text>
-      <Text style={styles.subtitle} numberOfLines={1}>
+      <Text style={[styles.subtitle, { color: themeColors.muted }]} numberOfLines={1}>
         {subtitle}
       </Text>
     </AppCard>
