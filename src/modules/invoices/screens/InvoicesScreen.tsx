@@ -1,11 +1,34 @@
-import { useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import * as Location from "expo-location";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useRef, useState } from "react";
+import {
+  Alert,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
-import { AppButton, AppCard, AppHeader, AppInput, Screen } from "@/components";
+import { AppButton, AppCard, AppHeader, Screen } from "@/components";
+import { ProductFormModal } from "@/modules/clients-products/components/ProductFormModal";
+import {
+  createProduct,
+  listClients,
+} from "@/modules/clients-products/services/clientsProductsService";
+import type {
+  Cliente,
+  CreateProductoRequest,
+  Producto,
+} from "@/modules/clients-products/types";
+import { InvoiceDetailModal } from "@/modules/invoice-history/components/InvoiceDetailModal";
 import { isApiClientError } from "@/services";
-import { colors, spacing } from "@/theme";
+import { colors, spacing, useTheme } from "@/theme";
 
-import { createInvoice, getInvoiceById } from "../services/invoiceService";
+import { CatalogPickerModal } from "../components/CatalogPickerModal";
+import { createInvoice } from "../services/invoiceService";
 
 import type {
   CreateInvoiceRequest,
@@ -14,85 +37,192 @@ import type {
 } from "../types";
 
 interface InvoiceItemForm {
+  producto_id: string;
   descripcion: string;
-  cantidad: string;
-  precio_unitario: string;
-  tasa_itbis: string;
+  cantidad: number;
+  precio_unitario: number;
+  tasa_itbis: number;
+  bien_servicio: number;
 }
 
-const EMPTY_ITEM: InvoiceItemForm = {
-  descripcion: "",
-  cantidad: "1",
-  precio_unitario: "",
-  tasa_itbis: "18",
-};
-
 export function InvoicesScreen() {
+  const { colors: themeColors } = useTheme();
   const [tipoEcf, setTipoEcf] = useState<InvoiceType>("32");
-  const [rncReceptor, setRncReceptor] = useState("");
-  const [razonSocial, setRazonSocial] = useState("");
+  const [clients, setClients] = useState<Cliente[]>([]);
+  const [selectedClient, setSelectedClient] = useState<Cliente | null>(null);
+  const [clientsLoaded, setClientsLoaded] = useState(false);
+  const [clientLoadError, setClientLoadError] = useState<string | null>(null);
   const [latitud, setLatitud] = useState("");
   const [longitud, setLongitud] = useState("");
-  const [items, setItems] = useState<InvoiceItemForm[]>([{ ...EMPTY_ITEM }]);
+  const [gpsError, setGpsError] = useState<string | null>(null);
+  const [items, setItems] = useState<InvoiceItemForm[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [isCheckingStatus, setIsCheckingStatus] = useState(false);
+  const [isLocating, setIsLocating] = useState(false);
+  const [clientSelectorVisible, setClientSelectorVisible] = useState(false);
+  const [productPickerVisible, setProductPickerVisible] = useState(false);
+  const [addItemModalVisible, setAddItemModalVisible] = useState(false);
+  const [productFormVisible, setProductFormVisible] = useState(false);
   const [issuedInvoice, setIssuedInvoice] = useState<CreatedInvoice | null>(
     null,
   );
+  const [invoiceDetailId, setInvoiceDetailId] = useState<string | null>(null);
+  const gpsRequestInFlight = useRef(false);
+  const hasGpsLocation = useRef(false);
 
-  // Cálculo preliminar del subtotal.
+  const loadClients = useCallback(async () => {
+    setClientsLoaded(false);
+    setClientLoadError(null);
+    try {
+      const response = await listClients();
+      const nextClients = response.clientes ?? [];
+      setClients(nextClients);
+      setSelectedClient((current) =>
+        current
+          ? nextClients.find((client) => client.id === current.id) ?? null
+          : null,
+      );
+      setClientsLoaded(true);
+    } catch (error) {
+      setClientLoadError(
+        isApiClientError(error)
+          ? error.message
+          : "No se pudo cargar el catálogo de clientes.",
+      );
+    }
+  }, []);
+
+  const fetchGpsLocation = useCallback(async () => {
+    if (gpsRequestInFlight.current) return;
+    gpsRequestInFlight.current = true;
+    setIsLocating(true);
+    setGpsError(null);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== "granted") {
+        setGpsError("Activa el permiso de ubicación para registrar la factura.");
+        return;
+      }
+      const pos = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      setLatitud(pos.coords.latitude.toFixed(6));
+      setLongitud(pos.coords.longitude.toFixed(6));
+      hasGpsLocation.current = true;
+    } catch (error) {
+      setGpsError(
+        error instanceof Error
+          ? error.message
+          : "No se pudo obtener la ubicación GPS.",
+      );
+    } finally {
+      gpsRequestInFlight.current = false;
+      setIsLocating(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadClients();
+      if (!hasGpsLocation.current) void fetchGpsLocation();
+    }, [loadClients, fetchGpsLocation]),
+  );
+
   const subtotal = items.reduce((sum, item) => {
-    const cantidad = Number(item.cantidad) || 0;
-    const precio = Number(item.precio_unitario) || 0;
-
-    return sum + cantidad * precio;
+    return sum + item.cantidad * item.precio_unitario;
   }, 0);
 
-  // Cálculo preliminar del ITBIS.
   const totalItbis = items.reduce((sum, item) => {
-    const cantidad = Number(item.cantidad) || 0;
-    const precio = Number(item.precio_unitario) || 0;
-    const tasa = Number(item.tasa_itbis) || 0;
-
-    return sum + cantidad * precio * (tasa / 100);
+    return sum + item.cantidad * item.precio_unitario * (item.tasa_itbis / 100);
   }, 0);
 
   const total = subtotal + totalItbis;
 
-  // Actualizar los datos de un artículo.
-  const updateItem = (
-    index: number,
-    field: keyof InvoiceItemForm,
-    value: string,
-  ) => {
+  const clearEmissionResult = () => {
+    setIssuedInvoice(null);
+    setInvoiceDetailId(null);
+  };
+
+  const updateQuantity = (productId: string, delta: number) => {
+    clearEmissionResult();
     setItems((current) =>
-      current.map((item, itemIndex) =>
-        itemIndex === index ? { ...item, [field]: value } : item,
-      ),
+      current.flatMap((item) => {
+        if (item.producto_id !== productId) return [item];
+        const cantidad = item.cantidad + delta;
+        return cantidad > 0 ? [{ ...item, cantidad }] : [];
+      }),
     );
   };
 
-  // Agregar un artículo.
-  const addItem = () => {
-    setItems((current) => [...current, { ...EMPTY_ITEM }]);
+  const addProductToInvoice = (product: Producto) => {
+    clearEmissionResult();
+    const newItem: InvoiceItemForm = {
+      producto_id: product.id,
+      descripcion: product.nombre,
+      cantidad: 1,
+      precio_unitario: Number(product.precio ?? product.precio_unitario ?? 0),
+      tasa_itbis: Number(product.tasa_itbis ?? 18),
+      bien_servicio: product.bien_servicio ?? 1,
+    };
+    setItems((current) => {
+      const existing = current.find(
+        (item) => item.producto_id === product.id,
+      );
+      if (existing) {
+        return current.map((item) =>
+          item.producto_id === product.id
+            ? { ...item, cantidad: item.cantidad + 1 }
+            : item,
+        );
+      }
+      return [...current, newItem];
+    });
   };
 
-  // Eliminar un artículo.
-  const removeItem = (index: number) => {
-    if (items.length === 1) {
-      Alert.alert("Atención", "La factura debe tener al menos un artículo.");
+  const clearInvoice = () => {
+    Alert.alert(
+      "Limpiar factura",
+      "Se borrarán el cliente y todos los artículos de esta factura.",
+      [
+        { text: "Cancelar", style: "cancel" },
+        {
+          text: "Limpiar",
+          style: "destructive",
+          onPress: () => {
+            setTipoEcf("32");
+            setSelectedClient(null);
+            setItems([]);
+            clearEmissionResult();
+            hasGpsLocation.current = false;
+            setLatitud("");
+            setLongitud("");
+            void fetchGpsLocation();
+          },
+        },
+      ],
+    );
+  };
+
+  const handleSubmit = async () => {
+    if (!clientsLoaded) {
+      Alert.alert(
+        "Clientes no disponibles",
+        clientLoadError ?? "Espera a que cargue el catálogo de clientes.",
+      );
       return;
     }
 
-    setItems((current) => current.filter((_, i) => i !== index));
-  };
+    if (tipoEcf !== "32" && !selectedClient) {
+      Alert.alert(
+        "Selecciona un cliente",
+        "Para este tipo de comprobante debes seleccionar un cliente.",
+      );
+      return;
+    }
 
-  // Emitir factura.
-  const handleSubmit = async () => {
     if (!latitud.trim() || !longitud.trim()) {
       Alert.alert(
         "Ubicación requerida",
-        "Debes introducir la latitud y longitud.",
+        "Espera a que se obtenga tu ubicación GPS antes de emitir.",
       );
       return;
     }
@@ -108,48 +238,17 @@ export function InvoicesScreen() {
       longitude < -180 ||
       longitude > 180
     ) {
-      Alert.alert("Ubicación inválida", "Revisa las coordenadas introducidas.");
-      return;
-    }
-
-    if (tipoEcf === "31" && (!rncReceptor.trim() || !razonSocial.trim())) {
       Alert.alert(
-        "Datos del receptor",
-        "La Factura 31 requiere RNC y razón social.",
+        "Ubicación inválida",
+        "El GPS devolvió coordenadas fuera del rango válido.",
       );
       return;
     }
 
-    if (
-      tipoEcf === "32" &&
-      Boolean(rncReceptor.trim()) !== Boolean(razonSocial.trim())
-    ) {
+    if (items.length === 0 || items.some((item) => item.cantidad <= 0)) {
       Alert.alert(
-        "Datos del receptor",
-        "Completa ambos datos del receptor o deja los dos vacíos.",
-      );
-      return;
-    }
-
-    const invalidItem = items.some((item) => {
-      return (
-        !item.descripcion.trim() ||
-        !item.cantidad.trim() ||
-        !item.precio_unitario.trim() ||
-        !item.tasa_itbis.trim() ||
-        !Number.isFinite(Number(item.cantidad)) ||
-        Number(item.cantidad) <= 0 ||
-        !Number.isFinite(Number(item.precio_unitario)) ||
-        Number(item.precio_unitario) < 0 ||
-        !Number.isFinite(Number(item.tasa_itbis)) ||
-        Number(item.tasa_itbis) < 0
-      );
-    });
-
-    if (invalidItem) {
-      Alert.alert(
-        "Revisa los artículos",
-        "Completa las descripciones y verifica las cantidades, precios e ITBIS.",
+        "Agrega productos",
+        "La factura debe tener al menos un producto o servicio.",
       );
       return;
     }
@@ -157,11 +256,10 @@ export function InvoicesScreen() {
     const commonData = {
       latitud: latitude,
       longitud: longitude,
-      items: items.map((item) => ({
-        descripcion: item.descripcion.trim(),
-        cantidad: Number(item.cantidad),
-        precio_unitario: Number(item.precio_unitario),
-        tasa_itbis: Number(item.tasa_itbis),
+      ...(selectedClient ? { cliente_id: selectedClient.id } : {}),
+      items: items.map(({ producto_id, cantidad }) => ({
+        producto_id,
+        cantidad,
       })),
     };
 
@@ -169,16 +267,15 @@ export function InvoicesScreen() {
       tipoEcf === "31"
         ? {
             tipo_ecf: "31",
-            rnc_receptor: rncReceptor.trim(),
-            razon_social_receptor: razonSocial.trim(),
             ...commonData,
           }
-        : {
+        : tipoEcf === "32"
+          ? {
             tipo_ecf: "32",
-            ...(rncReceptor.trim() ? { rnc_receptor: rncReceptor.trim() } : {}),
-            ...(razonSocial.trim()
-              ? { razon_social_receptor: razonSocial.trim() }
-              : {}),
+            ...commonData,
+          }
+          : {
+            tipo_ecf: tipoEcf,
             ...commonData,
           };
 
@@ -188,11 +285,7 @@ export function InvoicesScreen() {
     try {
       const response = await createInvoice(request);
       setIssuedInvoice(response.factura);
-
-      Alert.alert(
-        "Solicitud procesada",
-        `NCF: ${response.factura.ncf}\nEstado DGII: ${response.factura.estado_dgii}`,
-      );
+      setInvoiceDetailId(response.factura.id);
     } catch (error) {
       let message = "No se pudo emitir la factura.";
 
@@ -221,46 +314,6 @@ export function InvoicesScreen() {
     }
   };
 
-  // Consultar y actualizar el estado de una factura.
-  const handleCheckStatus = async () => {
-    if (!issuedInvoice?.id) {
-      return;
-    }
-
-    setIsCheckingStatus(true);
-
-    try {
-      const response = await getInvoiceById(issuedInvoice.id);
-
-      setIssuedInvoice(response.factura);
-
-      Alert.alert(
-        "Estado actualizado",
-        `NCF: ${response.factura.ncf}\nEstado DGII: ${response.factura.estado_dgii}`,
-      );
-    } catch (error) {
-      let message = "No se pudo consultar el estado de la factura.";
-
-      if (isApiClientError(error)) {
-        if (error.status === 401) {
-          message = "Tu sesión no es válida o ha expirado.";
-        } else if (error.status === 404) {
-          message = "No se encontró la factura.";
-        } else if (error.status === 429) {
-          message = error.retryAfterSeconds
-            ? `Espera ${error.retryAfterSeconds} segundos antes de consultar nuevamente.`
-            : "Has alcanzado el límite de consultas. Espera antes de intentarlo.";
-        } else {
-          message = error.message;
-        }
-      }
-
-      Alert.alert("Error de consulta", message);
-    } finally {
-      setIsCheckingStatus(false);
-    }
-  };
-
   return (
     <Screen scrollable keyboardAvoiding>
       <AppHeader
@@ -269,19 +322,22 @@ export function InvoicesScreen() {
       />
 
       <AppCard style={styles.card}>
-        <Text style={styles.sectionTitle}>Tipo de comprobante</Text>
+        <Text style={[styles.sectionTitle, { color: themeColors.navy }]}>Tipo de comprobante</Text>
 
         <View style={styles.typeContainer}>
-          {(["31", "32"] as const).map((type) => (
+          {(["31", "32", "44", "45"] as const).map((type) => (
             <Pressable
               key={type}
+              disabled={!clientsLoaded || (!selectedClient && type !== "32")}
               onPress={() => {
                 setTipoEcf(type);
-                setIssuedInvoice(null);
+                clearEmissionResult();
               }}
               style={[
                 styles.typeButton,
-                tipoEcf === type && styles.selectedType,
+                { borderColor: themeColors.borderStrong },
+                tipoEcf === type && { backgroundColor: themeColors.primary, borderColor: themeColors.primary },
+                (!clientsLoaded || (!selectedClient && type !== "32")) && styles.disabled,
               ]}
               accessibilityRole="button"
               accessibilityState={{ selected: tipoEcf === type }}
@@ -289,15 +345,23 @@ export function InvoicesScreen() {
               <Text
                 style={[
                   styles.typeText,
+                  { color: themeColors.text },
                   tipoEcf === type && styles.selectedTypeText,
                 ]}
               >
-                {type === "31" ? "Crédito Fiscal" : "Consumo"}
+                {type === "31"
+                  ? "Crédito Fiscal"
+                  : type === "32"
+                    ? "Consumo"
+                    : type === "44"
+                      ? "Regímenes Esp."
+                      : "Gubernamental"}
               </Text>
 
               <Text
                 style={[
                   styles.typeCode,
+                  { color: themeColors.muted },
                   tipoEcf === type && styles.selectedTypeText,
                 ]}
               >
@@ -307,41 +371,163 @@ export function InvoicesScreen() {
           ))}
         </View>
 
-        <Text style={styles.sectionTitle}>Datos del receptor</Text>
+        <View style={styles.clientField}>
+          <Text style={[styles.fieldLabel, { color: themeColors.text }]}>Cliente</Text>
+          <Pressable
+            disabled={!clientsLoaded}
+            onPress={() => setClientSelectorVisible(true)}
+            accessibilityRole="button"
+            style={[
+              styles.clientSelect,
+              { backgroundColor: themeColors.white, borderColor: themeColors.borderStrong },
+              !clientsLoaded && styles.disabled,
+            ]}
+          >
+            <Text style={[styles.clientSelectText, { color: themeColors.text }]} numberOfLines={1}>
+              {selectedClient?.nombre ?? "Consumidor final"}
+            </Text>
+            <Ionicons name="chevron-down" size={18} color={themeColors.muted} />
+          </Pressable>
+        </View>
 
-        <AppInput
-          label={`RNC ${tipoEcf === "31" ? "(obligatorio)" : "(opcional)"}`}
-          placeholder="RNC del receptor"
-          value={rncReceptor}
-          onChangeText={setRncReceptor}
+        {clientLoadError ? (
+          <View>
+            <Text style={[styles.helperText, { color: themeColors.danger }]}>{clientLoadError}</Text>
+            <AppButton title="Reintentar" variant="outline" onPress={() => void loadClients()} />
+          </View>
+        ) : null}
+
+        <View style={styles.locationRow}>
+          <Ionicons
+            name={gpsError ? "warning-outline" : "location-outline"}
+            size={17}
+            color={gpsError ? themeColors.danger : themeColors.primary}
+          />
+          <Text style={[styles.helperText, { color: gpsError ? themeColors.danger : themeColors.muted }]}>
+            {isLocating
+              ? "Obteniendo ubicación GPS..."
+              : gpsError
+                ? gpsError
+                : latitud && longitud
+                  ? `Ubicación GPS registrada (${latitud}, ${longitud})`
+                  : "Ubicación GPS pendiente"}
+          </Text>
+        </View>
+
+        <View style={styles.itemsHeader}>
+          <Text style={[styles.sectionTitle, { color: themeColors.navy }]}>Productos</Text>
+          <Pressable onPress={() => setAddItemModalVisible(true)} accessibilityRole="button">
+            <Text style={[styles.addText, { color: themeColors.primary }]}>+ Agregar</Text>
+          </Pressable>
+        </View>
+
+        {items.map((item) => (
+          <View
+            key={item.producto_id}
+            style={[
+              styles.productRow,
+              { backgroundColor: themeColors.white, borderColor: themeColors.border },
+            ]}
+          >
+            <View style={styles.productDetails}>
+              <Text style={[styles.productName, { color: themeColors.text }]} numberOfLines={1}>
+                {item.descripcion}
+              </Text>
+              <View style={styles.productMeta}>
+                <Text
+                  style={[
+                    styles.productKind,
+                    { color: themeColors.primary, backgroundColor: themeColors.primarySoft },
+                  ]}
+                >
+                  {item.bien_servicio === 2 ? "Servicio" : "Producto"}
+                </Text>
+                <Text style={[styles.productPrice, { color: themeColors.muted }]} numberOfLines={1}>
+                  RD$ {item.precio_unitario.toFixed(2)} · ITBIS {item.tasa_itbis}%
+                </Text>
+              </View>
+            </View>
+            <View style={styles.quantityControl}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Quitar una unidad de ${item.descripcion}`}
+                onPress={() => updateQuantity(item.producto_id, -1)}
+                style={[styles.quantityButton, { backgroundColor: themeColors.background }]}
+              >
+                <Ionicons name="remove" size={18} color={themeColors.text} />
+              </Pressable>
+              <Text style={[styles.quantityText, { color: themeColors.text }]}>{item.cantidad}</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Agregar una unidad de ${item.descripcion}`}
+                onPress={() => updateQuantity(item.producto_id, 1)}
+                style={[styles.quantityButton, { backgroundColor: themeColors.background }]}
+              >
+                <Ionicons name="add" size={18} color={themeColors.text} />
+              </Pressable>
+            </View>
+          </View>
+        ))}
+
+        {items.length === 0 ? (
+          <Text style={[styles.helperText, { color: themeColors.muted }]}>
+            Agrega un producto o servicio para iniciar la factura.
+          </Text>
+        ) : null}
+
+        <View style={[styles.summary, { backgroundColor: themeColors.primarySoft }]}>
+          <Text style={[styles.sectionTitle, { color: themeColors.navy }]}>Resumen de factura</Text>
+
+          <View style={styles.summaryRow}>
+            <Text style={[styles.summaryLabel, { color: themeColors.muted }]}>Subtotal</Text>
+            <Text style={[styles.summaryValue, { color: themeColors.text }]}>RD$ {subtotal.toFixed(2)}</Text>
+          </View>
+
+          <View style={styles.summaryRow}>
+            <Text style={[styles.summaryLabel, { color: themeColors.muted }]}>ITBIS</Text>
+            <Text style={[styles.summaryValue, { color: themeColors.text }]}>RD$ {totalItbis.toFixed(2)}</Text>
+          </View>
+
+          <View style={[styles.totalRow, { borderTopColor: themeColors.borderStrong }]}>
+            <Text style={[styles.totalLabel, { color: themeColors.navy }]}>TOTAL</Text>
+            <Text style={[styles.totalValue, { color: themeColors.primary }]}>RD$ {total.toFixed(2)}</Text>
+          </View>
+        </View>
+
+        <AppButton
+          title="Emitir factura"
+          loading={isLoading}
+          disabled={
+            !clientsLoaded ||
+            isLocating ||
+            !latitud ||
+            !longitud ||
+            items.length === 0 ||
+            (tipoEcf !== "32" && !selectedClient)
+          }
+          onPress={handleSubmit}
         />
 
-        <AppInput
-          label={`Razón social ${tipoEcf === "31" ? "(obligatoria)" : "(opcional)"}`}
-          placeholder="Nombre o razón social"
-          value={razonSocial}
-          onChangeText={setRazonSocial}
-        />
+        {issuedInvoice && (
+          <View style={[styles.result, { backgroundColor: themeColors.primarySoft }]}>
+            <Text style={[styles.resultTitle, { color: themeColors.navy }]}>Factura procesada</Text>
 
-        <Text style={styles.sectionTitle}>Ubicación de emisión</Text>
+            <Text style={{ color: themeColors.text }}>NCF: {issuedInvoice.ncf}</Text>
+            <Text style={{ color: themeColors.text }}>Estado DGII: {issuedInvoice.estado_dgii}</Text>
+            <Text style={{ color: themeColors.text }}>Total: RD$ {issuedInvoice.total}</Text>
+            <AppButton
+              title="Ver detalle, PDF y estado DGII"
+              variant="secondary"
+              onPress={() => setInvoiceDetailId(issuedInvoice.id)}
+            />
+          </View>
+        )}
 
-        <Text style={styles.helperText}>
-          Swagger requiere ambas coordenadas para emitir la factura. Por ahora
-          se introducen manualmente.
-        </Text>
-
-        <AppInput
-          label="Latitud"
-          placeholder="Ej. 18.4861"
-          value={latitud}
-          onChangeText={setLatitud}
-        />
-
-        <AppInput
-          label="Longitud"
-          placeholder="Ej. -69.9312"
-          value={longitud}
-          onChangeText={setLongitud}
+        <AppButton
+          title="Limpiar todo"
+          variant="outline"
+          disabled={isLoading}
+          onPress={clearInvoice}
         />
 
         <View style={styles.itemsHeader}>
@@ -441,6 +627,141 @@ export function InvoicesScreen() {
           </View>
         )}
       </AppCard>
+      <Modal
+        visible={clientSelectorVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setClientSelectorVisible(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.selectorSheet, { backgroundColor: themeColors.white }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.sectionTitle, { color: themeColors.navy }]}>Cliente</Text>
+              <Pressable onPress={() => setClientSelectorVisible(false)}>
+                <Text style={[styles.addText, { color: themeColors.primary }]}>Cerrar</Text>
+              </Pressable>
+            </View>
+            <ScrollView keyboardShouldPersistTaps="handled">
+              <Pressable
+                onPress={() => {
+                  setSelectedClient(null);
+                  setTipoEcf("32");
+                  clearEmissionResult();
+                  setClientSelectorVisible(false);
+                }}
+                style={[styles.clientOption, { borderBottomColor: themeColors.border }]}
+              >
+                <Text style={[styles.productName, { color: themeColors.text }]}>Consumidor final</Text>
+                <Text style={[styles.helperText, { color: themeColors.muted }]}>Sin datos de receptor</Text>
+              </Pressable>
+              {clients.map((client) => (
+                <Pressable
+                  key={client.id}
+                  onPress={() => {
+                    setSelectedClient(client);
+                    clearEmissionResult();
+                    setClientSelectorVisible(false);
+                  }}
+                  style={[styles.clientOption, { borderBottomColor: themeColors.border }]}
+                >
+                  <Text style={[styles.productName, { color: themeColors.text }]}>{client.nombre}</Text>
+                  <Text style={[styles.helperText, { color: themeColors.muted }]}>RNC: {client.rnc}</Text>
+                </Pressable>
+              ))}
+              {clients.length === 0 ? (
+                <View style={styles.catalogHint}>
+                  <Text style={[styles.helperText, { color: themeColors.muted }]}>
+                    También puedes agregar clientes en Catálogo.
+                  </Text>
+                  <Pressable
+                    onPress={() => {
+                      setClientSelectorVisible(false);
+                      router.push("/(tabs)/clients-products");
+                    }}
+                  >
+                    <Text style={[styles.catalogLink, { color: themeColors.primary }]}>Abrir Catálogo</Text>
+                  </Pressable>
+                </View>
+              ) : null}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      <CatalogPickerModal
+        visible={productPickerVisible}
+        mode="product"
+        onClose={() => setProductPickerVisible(false)}
+        onSelectProduct={addProductToInvoice}
+      />
+
+      <Modal
+        visible={addItemModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setAddItemModalVisible(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.addItemSheet, { backgroundColor: themeColors.white }]}>
+            <Text style={[styles.sectionTitle, { color: themeColors.navy }]}>Agregar artículo</Text>
+            <AppButton
+              title="Elegir producto o servicio"
+              onPress={() => {
+                setAddItemModalVisible(false);
+                setProductPickerVisible(true);
+              }}
+            />
+            <AppButton
+              title="Crear producto o servicio"
+              variant="secondary"
+              onPress={() => {
+                setAddItemModalVisible(false);
+                setProductFormVisible(true);
+              }}
+            />
+            <AppButton
+              title="Cancelar"
+              variant="outline"
+              onPress={() => setAddItemModalVisible(false)}
+            />
+          </View>
+        </View>
+      </Modal>
+
+      <ProductFormModal
+        visible={productFormVisible}
+        editingProduct={null}
+        onClose={() => setProductFormVisible(false)}
+        onSave={async (payload, editingId) => {
+          if (
+            editingId ||
+            typeof payload.nombre !== "string" ||
+            typeof payload.precio !== "number" ||
+            (payload.tasa_itbis !== 0 &&
+              payload.tasa_itbis !== 16 &&
+              payload.tasa_itbis !== 18) ||
+            (payload.bien_servicio !== 1 && payload.bien_servicio !== 2)
+          ) {
+            throw new Error("No se pudo crear el producto.");
+          }
+          const newProduct: CreateProductoRequest = {
+            nombre: payload.nombre,
+            precio: payload.precio,
+            tasa_itbis: payload.tasa_itbis,
+            bien_servicio: payload.bien_servicio,
+            ...(payload.categoria ? { categoria: payload.categoria } : {}),
+            ...(payload.imagen_url ? { imagen_url: payload.imagen_url } : {}),
+          };
+          const response = await createProduct(newProduct);
+          addProductToInvoice(response.producto);
+        }}
+      />
+
+      <InvoiceDetailModal
+        visible={invoiceDetailId !== null}
+        invoiceId={invoiceDetailId}
+        onClose={() => setInvoiceDetailId(null)}
+      />
     </Screen>
   );
 }
@@ -461,15 +782,20 @@ const styles = StyleSheet.create({
   },
   typeContainer: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: spacing.sm,
   },
   typeButton: {
-    flex: 1,
+    width: "48%",
     borderWidth: 1,
     borderColor: "#CBD5E1",
     borderRadius: 12,
-    padding: spacing.md,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.sm,
     alignItems: "center",
+  },
+  disabled: {
+    opacity: 0.45,
   },
   selectedType: {
     backgroundColor: colors.primary,
@@ -486,6 +812,33 @@ const styles = StyleSheet.create({
   selectedTypeText: {
     color: colors.white,
   },
+  clientField: {
+    gap: spacing.xs,
+  },
+  fieldLabel: {
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  clientSelect: {
+    minHeight: 48,
+    paddingHorizontal: spacing.md,
+    borderWidth: 1,
+    borderRadius: 10,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  clientSelectText: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: "500",
+  },
+  locationRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+  },
   itemsHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -495,24 +848,94 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontWeight: "700",
   },
-  itemCard: {
+  productRow: {
     borderWidth: 1,
-    borderColor: "#E2E8F0",
     borderRadius: 12,
-    padding: spacing.md,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    flexDirection: "row",
+    alignItems: "center",
     gap: spacing.sm,
   },
-  itemHeader: {
+  productDetails: {
+    flex: 1,
+    minWidth: 0,
+    gap: 4,
+  },
+  productName: {
+    fontSize: 15,
+    fontWeight: "600",
+  },
+  productMeta: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+  },
+  productKind: {
+    overflow: "hidden",
+    paddingHorizontal: spacing.xs,
+    paddingVertical: 2,
+    borderRadius: 10,
+    fontSize: 11,
+    fontWeight: "600",
+  },
+  productPrice: {
+    flexShrink: 1,
+    fontSize: 12,
+  },
+  quantityControl: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+  },
+  quantityButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  quantityText: {
+    minWidth: 20,
+    textAlign: "center",
+    fontWeight: "700",
+  },
+  modalBackdrop: {
+    flex: 1,
+    justifyContent: "flex-end",
+    backgroundColor: "rgba(20, 33, 61, 0.45)",
+  },
+  addItemSheet: {
+    padding: spacing.lg,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    gap: spacing.md,
+  },
+  selectorSheet: {
+    maxHeight: "78%",
+    padding: spacing.lg,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+  },
+  modalHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    marginBottom: spacing.sm,
   },
-  itemTitle: {
-    fontWeight: "700",
-    color: colors.navy,
+  clientOption: {
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
   },
-  removeText: {
-    color: colors.danger,
+  catalogHint: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingTop: spacing.md,
+  },
+  catalogLink: {
+    fontSize: 13,
     fontWeight: "600",
   },
   result: {

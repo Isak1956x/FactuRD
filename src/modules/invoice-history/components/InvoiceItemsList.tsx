@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors, spacing, typography } from '@/theme';
+import { colors, spacing, typography, useTheme } from '@/theme';
 import { formatCurrencyDOP } from '@/utils';
 
 import type { InvoiceItem } from '../types';
@@ -18,9 +18,10 @@ function formatQuantity(value: number): string {
 }
 
 export function InvoiceItemsList({ items = [] }: InvoiceItemsListProps) {
+  const { colors: themeColors } = useTheme();
   if (items.length === 0) {
     return (
-      <Text style={styles.empty}>Esta factura no tiene ítems registrados.</Text>
+      <Text style={[styles.empty, { color: themeColors.muted }]}>Esta factura no tiene ítems registrados.</Text>
     );
   }
 
@@ -34,22 +35,22 @@ export function InvoiceItemsList({ items = [] }: InvoiceItemsListProps) {
         return (
           <View
             key={`${item.linea ?? index}-${item.descripcion}`}
-            style={[styles.item, !isLast && styles.itemBorder]}>
+            style={[styles.item, !isLast && { borderBottomWidth: 1, borderBottomColor: themeColors.border }]}>
             <View style={styles.header}>
-              <Text style={styles.description} numberOfLines={2}>
+              <Text style={[styles.description, { color: themeColors.navy }]} numberOfLines={2}>
                 {item.descripcion}
               </Text>
-              <Text style={styles.amount}>{formatCurrencyDOP(lineTotal)}</Text>
+              <Text style={[styles.amount, { color: themeColors.text }]}>{formatCurrencyDOP(lineTotal)}</Text>
             </View>
 
-            <Text style={styles.meta}>
+            <Text style={[styles.meta, { color: themeColors.muted }]}>
               {formatQuantity(item.cantidad)} ×{' '}
               {formatCurrencyDOP(item.precio_unitario)} · ITBIS{' '}
               {item.tasa_itbis ?? 0}%
             </Text>
 
             {item.descuento && item.descuento > 0 ? (
-              <Text style={styles.meta}>
+              <Text style={[styles.meta, { color: themeColors.muted }]}>
                 Descuento: {formatCurrencyDOP(item.descuento)}
               </Text>
             ) : null}

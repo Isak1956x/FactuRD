@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AppButton, AppCard } from '@/components';
-import { colors, radius, spacing, typography } from '@/theme';
+import { colors, radius, spacing, typography, useTheme } from '@/theme';
 
 import { SectionIcon } from './SectionIcon';
 import { CARD_THUMB_SIZE, SECTION_ICON_SIZES, SECTION_PRESENTATION } from './sections';
@@ -22,9 +22,14 @@ export interface CommunityCardProps {
  * `isActive` cubre hover y press; `expanded` es el estado seleccionado.
  */
 export function CommunityCard({ item, expanded = false, onPress, footer }: CommunityCardProps) {
+  const { colors: themeColors } = useTheme();
   const [isActive, setIsActive] = useState(false);
   const presentation = SECTION_PRESENTATION[item.section];
-  const cardStyle = expanded ? styles.selected : isActive ? styles.hovered : undefined;
+  const cardStyle = expanded
+    ? { backgroundColor: themeColors.borderStrong, borderColor: themeColors.borderStrong }
+    : isActive
+      ? { backgroundColor: themeColors.border }
+      : undefined;
 
   const header = (
     <View style={styles.row}>
@@ -45,15 +50,15 @@ export function CommunityCard({ item, expanded = false, onPress, footer }: Commu
         <Text style={[styles.badge, { color: presentation.foreground }]}>
           {presentation.label}
         </Text>
-        <Text style={styles.title} numberOfLines={expanded ? undefined : 2}>
+        <Text style={[styles.title, { color: themeColors.navy }]} numberOfLines={expanded ? undefined : 2}>
           {item.title}
         </Text>
         {item.summary ? (
-          <Text style={styles.summary} numberOfLines={expanded ? undefined : 3}>
+          <Text style={[styles.summary, { color: themeColors.text }]} numberOfLines={expanded ? undefined : 3}>
             {item.summary}
           </Text>
         ) : null}
-        {item.meta ? <Text style={styles.meta}>{item.meta}</Text> : null}
+        {item.meta ? <Text style={[styles.meta, { color: themeColors.muted }]}>{item.meta}</Text> : null}
       </View>
     </View>
   );
@@ -77,13 +82,13 @@ export function CommunityCard({ item, expanded = false, onPress, footer }: Commu
       )}
 
       {expanded ? (
-        <View style={styles.details}>
+        <View style={[styles.details, { borderTopColor: themeColors.border }]}>
           {(item.details ?? []).map((detail) => (
             <View key={detail.id} style={styles.detailBlock}>
               {detail.author ? (
-                <Text style={styles.detailAuthor}>{detail.author}</Text>
+                <Text style={[styles.detailAuthor, { color: themeColors.navy }]}>{detail.author}</Text>
               ) : null}
-              <Text style={styles.detailText}>{detail.text}</Text>
+              <Text style={[styles.detailText, { color: themeColors.text }]}>{detail.text}</Text>
             </View>
           ))}
 
@@ -99,7 +104,9 @@ export function CommunityCard({ item, expanded = false, onPress, footer }: Commu
             </View>
           ) : null}
 
-          {footer ? <View style={styles.footer}>{footer}</View> : null}
+          {footer ? (
+            <View style={[styles.footer, { borderTopColor: themeColors.border }]}>{footer}</View>
+          ) : null}
         </View>
       ) : null}
     </AppCard>

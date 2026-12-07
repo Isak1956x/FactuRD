@@ -10,8 +10,8 @@ export type MainTabName =
   | 'community';
 
 export type StackScreenName =
-  | 'camera-notes'
   | 'account'
+  | 'company'
   | 'login'
   | 'register'
   | 'forgot-password'
@@ -60,13 +60,6 @@ export const MODULE_ROUTES: ModuleRouteInfo[] = [
     route: ROUTES.INVOICE_HISTORY,
     owner: 'Integrante 5',
     branch: 'feature/invoice-history',
-  },
-  {
-    id: 'camera-notes',
-    title: 'Cámara y notas',
-    route: ROUTES.CAMERA_NOTES,
-    owner: 'Integrante 6',
-    branch: 'feature/camera-notes',
   },
   {
     id: 'community',

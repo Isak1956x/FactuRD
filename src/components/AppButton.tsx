@@ -10,7 +10,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { colors, radius, spacing, typography } from '@/theme';
+import { colors, radius, spacing, typography, useTheme } from '@/theme';
 
 export type AppButtonVariant = 'primary' | 'secondary' | 'outline' | 'danger';
 
@@ -43,10 +43,25 @@ export function AppButton({
   textStyle,
   accessibilityLabel,
 }: AppButtonProps) {
+  const { colors: themeColors } = useTheme();
   const isDisabled = disabled || loading;
 
   const spinnerColor =
-    variant === 'secondary' || variant === 'outline' ? colors.primary : colors.white;
+    variant === 'secondary' || variant === 'outline' ? themeColors.primary : '#FFFFFF';
+  const dynamicContainerStyle =
+    variant === 'primary'
+      ? { backgroundColor: themeColors.primary, borderColor: themeColors.primary }
+      : variant === 'secondary'
+        ? { backgroundColor: themeColors.primarySoft, borderColor: themeColors.primarySoft }
+        : variant === 'outline'
+          ? { backgroundColor: themeColors.white, borderColor: themeColors.borderStrong }
+          : { backgroundColor: themeColors.danger, borderColor: themeColors.danger };
+  const dynamicTextStyle =
+    variant === 'secondary'
+      ? { color: themeColors.primary }
+      : variant === 'outline'
+        ? { color: themeColors.navy }
+        : { color: '#FFFFFF' };
 
   return (
     <Pressable
@@ -59,6 +74,7 @@ export function AppButton({
         styles.base,
         fullWidth && styles.fullWidth,
         variantStyles[variant],
+        dynamicContainerStyle,
         isDisabled && styles.disabled,
         pressed && !isDisabled && styles.pressed,
         style,
@@ -68,7 +84,7 @@ export function AppButton({
       ) : (
         <View style={styles.content}>
           {leftIcon ? <View style={styles.icon}>{leftIcon}</View> : null}
-          <Text style={[styles.text, variantTextStyles[variant], textStyle]}>{title}</Text>
+          <Text style={[styles.text, variantTextStyles[variant], dynamicTextStyle, textStyle]}>{title}</Text>
         </View>
       )}
     </Pressable>

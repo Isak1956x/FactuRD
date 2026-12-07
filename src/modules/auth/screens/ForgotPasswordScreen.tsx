@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { AppButton, AppCard, AppHeader, AppInput, ErrorMessage, Screen } from '@/components';
-import { colors, radius, spacing, typography } from '@/theme';
+import { colors, radius, spacing, typography, useTheme } from '@/theme';
 
 import { NoticeBox } from '../components';
 import { useCuentaRegresiva } from '../hooks/useCuentaRegresiva';
@@ -22,6 +22,7 @@ import {
  * obliga a cambiarla (la API marca `debe_cambiar_clave: true`).
  */
 export function ForgotPasswordScreen() {
+  const { colors: themeColors } = useTheme();
   const login = useLogin();
   const espera = useCuentaRegresiva();
 
@@ -88,9 +89,16 @@ export function ForgotPasswordScreen() {
               variant="success"
               message="Clave temporal generada. Vence en 1 hora y solo sirve una vez."
             />
-            <View style={styles.claveBox}>
+            <View
+              style={[
+                styles.claveBox,
+                {
+                  borderColor: themeColors.borderStrong,
+                  backgroundColor: themeColors.background,
+                },
+              ]}>
               <Text style={styles.claveLabel}>Tu clave temporal</Text>
-              <Text selectable style={styles.claveValor}>
+              <Text selectable style={[styles.claveValor, { color: themeColors.navy }]}>
                 {claveTemporal}
               </Text>
             </View>

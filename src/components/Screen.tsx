@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
-import { colors, spacing } from '@/theme';
+import { colors, spacing, useTheme } from '@/theme';
 
 export interface ScreenProps {
   children: React.ReactNode;
@@ -40,6 +40,7 @@ export function Screen({
   style,
   contentContainerStyle,
 }: ScreenProps) {
+  const { colors: themeColors } = useTheme();
   const innerContent = scrollable ? (
     <ScrollView
       showsVerticalScrollIndicator={false}
@@ -69,11 +70,17 @@ export function Screen({
   );
 
   if (!safeArea) {
-    return <View style={[styles.root, style]}>{body}</View>;
+    return (
+      <View style={[styles.root, { backgroundColor: themeColors.background }, style]}>
+        {body}
+      </View>
+    );
   }
 
   return (
-    <SafeAreaView edges={edges} style={[styles.root, style]}>
+    <SafeAreaView
+      edges={edges}
+      style={[styles.root, { backgroundColor: themeColors.background }, style]}>
       {body}
     </SafeAreaView>
   );

@@ -1,4 +1,6 @@
 import { api } from '@/services';
+import type { ImagePickerAsset } from 'expo-image-picker';
+import { appendImageAsset } from '@/services/imageUpload';
 
 import { AUTH_ENDPOINTS, MATRICULA_CAPITAN } from '../config';
 import type {
@@ -12,6 +14,9 @@ import type {
   RespuestaBase,
   ResetResponse,
   Usuario,
+  MiEmpresa,
+  MiEmpresaCambios,
+  MiEmpresaResponse,
 } from '../types';
 
 /**
@@ -77,6 +82,7 @@ export async function cambiarClave(datos: CambiarClaveRequest): Promise<Respuest
   const respuesta = await api.post<RespuestaBase, CambiarClaveRequest>(
     AUTH_ENDPOINTS.CHANGE_PASSWORD,
     datos,
+    { handleUnauthorized: datos.actual === undefined },
   );
   return verificarOk(respuesta);
 }
@@ -92,4 +98,57 @@ export async function obtenerPerfil(): Promise<Usuario> {
   const respuesta = verificarOk(await api.get<PerfilResponse>(AUTH_ENDPOINTS.ME));
   // Swagger no detalla si el usuario viene dentro de `usuario` o en la raíz.
   return (respuesta.usuario ?? respuesta) as Usuario;
+}
+
+export async function subirFotoPerfil(
+  asset: ImagePickerAsset,
+): Promise<RespuestaBase & { usuario?: Usuario }> {
+  const form = new FormData();
+  appendImageAsset(form, 'foto', asset, 'perfil.jpg');
+
+  return verificarOk(
+    await api.post<RespuestaBase & { usuario?: Usuario }>(
+      '/auth/me/foto',
+      form,
+    ),
+  );
+}
+
+export async function obtenerMiEmpresa(): Promise<MiEmpresa> {
+  const response = await api.get<MiEmpresaResponse>('/empresa');
+  verificarOk(response);
+  return response.empresa;
+}
+
+export async function guardarMiEmpresa(
+  cambios: MiEmpresaCambios,
+): Promise<MiEmpresa> {
+  const response = await api.put<MiEmpresaResponse, MiEmpresaCambios>(
+    '/empresa',
+    cambios,
+  );
+  verificarOk(response);
+  return response.empresa;
+}
+
+export async function restablecerMiEmpresa(): Promise<RespuestaBase> {
+  return verificarOk(await api.delete<RespuestaBase>('/empresa'));
+}
+
+export async function subirLogoEmpresa(asset: ImagePickerAsset): Promise<RespuestaBase & {
+  logo_url?: string;
+}> {
+  const form = new FormData();
+  appendImageAsset(form, 'logo', asset, 'logo.jpg');
+
+  return verificarOk(
+    await api.post<RespuestaBase & { logo_url?: string }>(
+      '/empresa/logo',
+      form,
+    ),
+  );
+}
+
+export async function quitarLogoEmpresa(): Promise<RespuestaBase> {
+  return verificarOk(await api.delete<RespuestaBase>('/empresa/logo'));
 }

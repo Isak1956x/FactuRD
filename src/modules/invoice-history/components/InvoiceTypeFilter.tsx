@@ -7,7 +7,7 @@ import {
   View,
 } from 'react-native';
 
-import { colors, radius, spacing, typography } from '@/theme';
+import { colors, radius, spacing, typography, useTheme } from '@/theme';
 
 import { INVOICE_TYPE_OPTIONS } from '../types';
 
@@ -20,6 +20,7 @@ export function InvoiceTypeFilter({
   selectedType,
   onSelect,
 }: InvoiceTypeFilterProps) {
+  const { colors: themeColors } = useTheme();
   return (
     <ScrollView
       horizontal
@@ -37,12 +38,17 @@ export function InvoiceTypeFilter({
             onPress={() => onSelect(option.value)}
             style={({ pressed }) => [
               styles.chip,
-              isSelected && styles.chipSelected,
+              { backgroundColor: themeColors.white, borderColor: themeColors.border },
+              isSelected && { backgroundColor: themeColors.primary, borderColor: themeColors.primary },
               pressed && styles.pressed,
             ]}>
             <Text
               numberOfLines={1}
-              style={[styles.chipText, isSelected && styles.chipTextSelected]}>
+              style={[
+                styles.chipText,
+                { color: themeColors.text },
+                isSelected && styles.chipTextSelected,
+              ]}>
               {option.shortLabel}
             </Text>
           </Pressable>

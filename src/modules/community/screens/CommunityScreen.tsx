@@ -12,7 +12,7 @@ import {
 } from '@/components';
 import { useAuth } from '@/hooks';
 import { ROUTES, navigateTo } from '@/navigation';
-import { colors, spacing, typography } from '@/theme';
+import { colors, spacing, typography, useTheme } from '@/theme';
 
 import {
   CommunityCard,
@@ -24,6 +24,7 @@ import { useCommunityDetails, useCommunityFeed, useForumPublishing } from '../ho
 import type { CommunitySection } from '../types';
 
 export function CommunityScreen() {
+  const { colors: themeColors } = useTheme();
   const { isAuthenticated } = useAuth();
   const [section, setSection] = useState<CommunitySection>('noticias');
 
@@ -100,14 +101,14 @@ export function CommunityScreen() {
       />
 
       <View style={styles.filters}>
-        <Text style={styles.sectionTitle}>Explorar</Text>
+        <Text style={[styles.sectionTitle, { color: themeColors.navy }]}>Explorar</Text>
         <SectionFilter selected={section} onSelect={handleSelectSection} />
       </View>
 
       {section === 'foro' && !isAuthenticated ? (
         <AppCard variant="soft" style={styles.block}>
           <View style={styles.notice}>
-            <Text style={styles.noticeText}>
+            <Text style={[styles.noticeText, { color: themeColors.text }]}>
               Inicia sesión para publicar preguntas y respuestas en el foro.
             </Text>
             <AppButton
@@ -122,7 +123,7 @@ export function CommunityScreen() {
       {showQuestionComposer ? (
         <AppCard style={styles.block}>
           <View style={styles.composer}>
-            <Text style={styles.sectionTitle}>Nueva pregunta</Text>
+            <Text style={[styles.sectionTitle, { color: themeColors.navy }]}>Nueva pregunta</Text>
             <ForumComposer
               key={questionFormKey}
               titleLabel="Título"

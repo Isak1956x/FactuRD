@@ -4,6 +4,7 @@ export { ChangePasswordScreen } from './screens/ChangePasswordScreen';
 export { ForgotPasswordScreen } from './screens/ForgotPasswordScreen';
 export { LoginScreen } from './screens/LoginScreen';
 export { RegisterScreen } from './screens/RegisterScreen';
+export { CompanyScreen } from './screens/CompanyScreen';
 
 // Para el navegador raíz (rutas protegidas)
 export { useSessionGuard } from './hooks/useSessionGuard';

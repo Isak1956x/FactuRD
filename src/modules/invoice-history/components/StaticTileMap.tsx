@@ -8,7 +8,7 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 
-import { colors, radius, spacing, typography } from '@/theme';
+import { colors, radius, spacing, typography, useTheme } from '@/theme';
 
 import {
   buildTileGrid,
@@ -28,6 +28,7 @@ export function StaticTileMap({
   height = 190,
   zoom,
 }: StaticTileMapProps) {
+  const { colors: themeColors } = useTheme();
   const [width, setWidth] = useState(0);
   const [failedTileKeys, setFailedTileKeys] = useState<Set<string>>(
     () => new Set(),
@@ -120,13 +121,21 @@ export function StaticTileMap({
 
   if (!center || !grid || validMarkers.length === 0) {
     return (
-      <View style={[styles.empty, { height }]}>
+      <View
+        style={[
+          styles.empty,
+          {
+            height,
+            backgroundColor: themeColors.navySoft,
+            borderColor: themeColors.border,
+          },
+        ]}>
         <Ionicons
           name="location-outline"
           size={26}
-          color={colors.primary}
+          color={themeColors.primary}
         />
-        <Text style={styles.emptyText}>Sin ubicación registrada.</Text>
+        <Text style={[styles.emptyText, { color: themeColors.muted }]}>Sin ubicación registrada.</Text>
       </View>
     );
   }
@@ -137,7 +146,14 @@ export function StaticTileMap({
 
   return (
     <View
-      style={[styles.container, { height }]}
+      style={[
+        styles.container,
+        {
+          height,
+          backgroundColor: themeColors.navySoft,
+          borderColor: themeColors.border,
+        },
+      ]}
       onLayout={handleLayout}>
       {width > 0 ? (
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -176,20 +192,20 @@ export function StaticTileMap({
                     30,
                 },
               ]}>
-              <Ionicons name="location" size={30} color={colors.danger} />
+              <Ionicons name="location" size={30} color={themeColors.danger} />
             </View>
           ))}
         </View>
       ) : null}
 
       {showTileError ? (
-        <View style={styles.overlay}>
-          <Text style={styles.overlayText}>Mapa no disponible</Text>
+        <View style={[styles.overlay, { backgroundColor: themeColors.navySoft }]}>
+          <Text style={[styles.overlayText, { color: themeColors.muted }]}>Mapa no disponible</Text>
         </View>
       ) : null}
 
-      <View style={styles.attribution}>
-        <Text style={styles.attributionText}>© OpenStreetMap · CARTO</Text>
+      <View style={[styles.attribution, { backgroundColor: themeColors.white }]}>
+        <Text style={[styles.attributionText, { color: themeColors.muted }]}>© OpenStreetMap · CARTO</Text>
       </View>
     </View>
   );

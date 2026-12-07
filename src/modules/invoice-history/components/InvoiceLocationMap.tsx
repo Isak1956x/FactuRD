@@ -1,18 +1,22 @@
 import { Ionicons } from '@expo/vector-icons';
+import Constants from 'expo-constants';
 import React, { useCallback, useState } from 'react';
 import {
   Linking,
   Pressable,
+  Platform,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 
 import { AppCard, EmptyState } from '@/components';
-import { colors, spacing, typography } from '@/theme';
+import { colors, spacing, typography, useTheme } from '@/theme';
 
 import type { InvoiceLocation } from '../types';
 import { formatCoordinates } from '../utils/invoiceFormatters';
+import type { MapMarker } from '../utils/mapTiles';
+import { ExpoInvoiceMap } from './ExpoInvoiceMap';
 import { StaticTileMap } from './StaticTileMap';
 
 interface InvoiceLocationMapProps {
@@ -24,15 +28,28 @@ export function InvoiceLocationMap({
   location,
   label,
 }: InvoiceLocationMapProps) {
+  const { colors: themeColors } = useTheme();
   const [error, setError] = useState<string | null>(null);
   const latitude = location?.latitud;
   const longitude = location?.longitud;
+  const mapMarker: MapMarker | null =
+    typeof latitude === 'number' && typeof longitude === 'number'
+      ? {
+          id: 'invoice-location',
+          latitude,
+          longitude,
+          label,
+        }
+      : null;
 
   const hasLocation =
     typeof latitude === 'number' &&
     typeof longitude === 'number' &&
     Number.isFinite(latitude) &&
     Number.isFinite(longitude);
+  const hasAndroidMapsKey =
+    Constants.expoConfig?.extra?.googleMapsAndroidEnabled === true;
+  const useExpoMap = Platform.OS === 'ios' || (Platform.OS === 'android' && hasAndroidMapsKey);
 
   const handleOpenMap = useCallback(async () => {
     if (typeof latitude !== 'number' || typeof longitude !== 'number') {
@@ -63,17 +80,14 @@ export function InvoiceLocationMap({
 
   return (
     <AppCard padded={false} style={styles.card}>
-      <StaticTileMap
-        height={190}
-        markers={[
-          {
-            id: 'invoice-location',
-            latitude,
-            longitude,
-            label,
-          },
-        ]}
-      />
+      {useExpoMap && mapMarker ? (
+        <ExpoInvoiceMap height={190} markers={[mapMarker]} />
+      ) : (
+        <StaticTileMap
+          height={190}
+          markers={mapMarker ? [mapMarker] : []}
+        />
+      )}
 
       <View style={styles.footer}>
         <View style={styles.coordinates}>
@@ -82,7 +96,7 @@ export function InvoiceLocationMap({
             size={16}
             color={colors.primary}
           />
-          <Text style={styles.coordinatesText} numberOfLines={1}>
+          <Text style={[styles.coordinatesText, { color: themeColors.muted }]} numberOfLines={1}>
             {formatCoordinates(latitude, longitude)}
           </Text>
         </View>
@@ -92,10 +106,13 @@ export function InvoiceLocationMap({
           accessibilityLabel="Abrir mapa interactivo"
           onPress={() => void handleOpenMap()}
           style={({ pressed }) => [
-            styles.linkButton,
+            [
+              styles.linkButton,
+              { backgroundColor: themeColors.primarySoft },
+            ],
             pressed && styles.pressed,
           ]}>
-          <Text style={styles.linkText}>Abrir mapa</Text>
+          <Text style={[styles.linkText, { color: themeColors.primary }]}>Abrir mapa</Text>
           <Ionicons
             name="open-outline"
             size={15}
@@ -104,7 +121,7 @@ export function InvoiceLocationMap({
         </Pressable>
       </View>
 
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? <Text style={[styles.error, { color: themeColors.danger }]}>{error}</Text> : null}
     </AppCard>
   );
 }

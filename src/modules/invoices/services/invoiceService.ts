@@ -9,6 +9,8 @@ import type {
   CreateInvoiceRequest,
   CreateInvoiceResponse,
   InvoiceDetailResponse,
+  CalculateInvoiceRequest,
+  CalculateInvoiceResponse,
 } from "../types";
 
 /**
@@ -30,4 +32,13 @@ export async function getInvoiceById(
   id: string,
 ): Promise<InvoiceDetailResponse> {
   return api.get<InvoiceDetailResponse>(`/facturas/${encodeURIComponent(id)}`);
+}
+
+export async function calculateInvoice(
+  invoice: CalculateInvoiceRequest,
+): Promise<CalculateInvoiceResponse> {
+  return api.post<CalculateInvoiceResponse, CalculateInvoiceRequest>(
+    "/facturas/calcular",
+    invoice,
+  );
 }

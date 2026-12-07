@@ -73,3 +73,32 @@ export interface LogoutResponse extends RespuestaBase {
 // ---------- GET /auth/me ----------
 /** Swagger no detalla el cuerpo; se aceptan ambas formas por seguridad. */
 export type PerfilResponse = RespuestaBase & Partial<Usuario> & { usuario?: Usuario };
+
+export interface MiEmpresa {
+  configurada: boolean;
+  nombre: string;
+  nombre_comercial?: string;
+  direccion?: string;
+  telefono?: string;
+  correo?: string;
+  sitio_web?: string;
+  rnc_impreso?: string;
+  logo_url?: string | null;
+  usa_logo_por_defecto?: boolean;
+  logo_por_defecto_url?: string;
+  actualizado?: string | null;
+  nota?: string | null;
+}
+
+export interface MiEmpresaResponse extends RespuestaBase {
+  empresa: MiEmpresa;
+}
+
+export interface MiEmpresaCambios {
+  nombre?: string;
+  nombre_comercial?: string;
+  direccion?: string;
+  telefono?: string;
+  correo?: string;
+  sitio_web?: string;
+}

@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { colors, radius, spacing, typography } from '@/theme';
+import { colors, radius, spacing, typography, useTheme } from '@/theme';
 
 interface AuthBrandProps {
   title: string;
@@ -12,14 +12,17 @@ interface AuthBrandProps {
 
 /** Encabezado con el ícono de FactuRD para las pantallas de acceso. */
 export function AuthBrand({ title, subtitle, iconName = 'receipt-outline' }: AuthBrandProps) {
+  const { colors: themeColors } = useTheme();
   return (
     <View style={styles.container}>
-      <View style={styles.logo}>
-        <Ionicons name={iconName} size={32} color={colors.white} />
+      <View style={[styles.logo, { backgroundColor: '#14213D' }]}>
+        <Ionicons name={iconName} size={32} color="#FFFFFF" />
       </View>
-      <Text style={styles.appName}>FactuRD</Text>
-      <Text style={styles.title}>{title}</Text>
-      {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+      <Text style={[styles.appName, { color: themeColors.accent }]}>FactuRD</Text>
+      <Text style={[styles.title, { color: themeColors.navy }]}>{title}</Text>
+      {subtitle ? (
+        <Text style={[styles.subtitle, { color: themeColors.muted }]}>{subtitle}</Text>
+      ) : null}
     </View>
   );
 }

@@ -3,7 +3,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { AppCard } from '@/components';
-import { colors, radius, spacing, typography } from '@/theme';
+import { colors, radius, spacing, typography, useTheme } from '@/theme';
 
 interface StatCardProps {
   label: string;
@@ -12,42 +12,31 @@ interface StatCardProps {
   tone?: 'primary' | 'success' | 'warning' | 'accent';
 }
 
-const TONE_MAP = {
-  primary: {
-    iconColor: colors.primary,
-    bgColor: colors.primarySoft,
-  },
-  success: {
-    iconColor: colors.success,
-    bgColor: colors.successSoft,
-  },
-  warning: {
-    iconColor: colors.warning,
-    bgColor: colors.warningSoft,
-  },
-  accent: {
-    iconColor: colors.accent,
-    bgColor: colors.accentSoft,
-  },
-} as const;
-
 export function StatCard({
   label,
   value,
   iconName,
   tone = 'primary',
 }: StatCardProps) {
-  const palette = TONE_MAP[tone];
+  const { colors: themeColors } = useTheme();
+  const palette =
+    tone === 'success'
+      ? { iconColor: themeColors.success, bgColor: themeColors.successSoft }
+      : tone === 'warning'
+        ? { iconColor: themeColors.warning, bgColor: themeColors.warningSoft }
+        : tone === 'accent'
+          ? { iconColor: themeColors.accent, bgColor: themeColors.accentSoft }
+          : { iconColor: themeColors.primary, bgColor: themeColors.primarySoft };
 
   return (
     <AppCard style={styles.card}>
       <View style={[styles.iconWrapper, { backgroundColor: palette.bgColor }]}>
         <Ionicons name={iconName} size={20} color={palette.iconColor} />
       </View>
-      <Text style={styles.value} numberOfLines={1} adjustsFontSizeToFit>
+      <Text style={[styles.value, { color: themeColors.navy }]} numberOfLines={1} adjustsFontSizeToFit>
         {value}
       </Text>
-      <Text style={styles.label} numberOfLines={2}>
+      <Text style={[styles.label, { color: themeColors.muted }]} numberOfLines={2}>
         {label}
       </Text>
     </AppCard>
