@@ -1,3 +1,5 @@
+import { fetch as expoFetch } from 'expo/fetch';
+
 import { env } from '@/config';
 import type { ApiErrorCode, ApiErrorData, ApiRequestOptions, HttpMethod } from '@/types';
 import { buildAuthHeader, getToken } from './auth';
@@ -163,6 +165,7 @@ async function request<TResponse = unknown, TBody = unknown>(
     body,
     timeoutMs = env.apiTimeoutMs,
     requiresAuth = true,
+    handleUnauthorized = true,
     signal,
   } = options;
 
@@ -209,7 +212,8 @@ async function request<TResponse = unknown, TBody = unknown>(
   }
 
   try {
-    const response = await fetch(url, {
+    const fetchRequest = isFormData ? expoFetch : fetch;
+    const response = await fetchRequest(url, {
       method,
       headers: requestHeaders,
       body:
@@ -221,7 +225,10 @@ async function request<TResponse = unknown, TBody = unknown>(
       signal: controller.signal,
     });
 
-    const parsedBody = await parseResponseBody(response);
+    const parsedBody =
+      response.ok && options.responseType === 'arrayBuffer'
+        ? await response.arrayBuffer()
+        : await parseResponseBody(response);
 
     if (!response.ok) {
       const retryAfterSeconds = parseRetryAfter(response.headers.get('retry-after'));
@@ -236,7 +243,7 @@ async function request<TResponse = unknown, TBody = unknown>(
         isTimeout: false,
       };
 
-      if (response.status === 401 && onUnauthorizedListener) {
+      if (response.status === 401 && handleUnauthorized && onUnauthorizedListener) {
         await onUnauthorizedListener();
       }
 

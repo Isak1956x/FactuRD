@@ -10,19 +10,45 @@
 export const API_DOCS_REFERENCE = 'https://factura.ia3x.com/apix';
 
 /**
+ * Endpoints de Cuenta y sesión (Integrante 2), confirmados en Swagger.
+ * Antes del login: `Authorization: <matrícula>`. Después: `Authorization: <token>` (sin "Bearer").
+ */
+export const AUTH_API_PATHS = {
+  REGISTER: '/usuarios', // POST · auth: matrícula
+  LOGIN: '/auth/login', // POST · auth: matrícula
+  RESET_PASSWORD: '/auth/reset', // POST · auth: matrícula
+  CHANGE_PASSWORD: '/auth/cambiar-clave', // POST · auth: token
+  LOGOUT: '/auth/logout', // POST · auth: token
+  ME: '/auth/me', // GET · auth: token
+} as const;
+
+/**
+ * Endpoints de Dashboard (Capitán), confirmados en Swagger.
+ * Auth: `Authorization: <token>` (sin "Bearer").
+ */
+export const DASHBOARD_API_PATHS = {
+  STATISTICS: '/estadisticas', // GET · auth: token
+  INVOICES: '/facturas', // GET · auth: token (?pagina=1&por_pagina=5)
+} as const;
+
+export const CATALOG_API_PATHS = {
+  ECF_TYPES: '/catalogos/tipos_ecf', // GET · auth: matrícula o token
+} as const;
+
+/**
  * Estado de verificación de endpoints por módulo.
  * Ninguna ruta se asume sin confirmación previa en Swagger.
  */
 export const ENDPOINT_VERIFICATION_STATUS = {
   auth: {
-    verified: false,
+    verified: true,
     owner: 'Integrante 2 - Cuenta y autenticación',
-    notes: 'VERIFICAR en Swagger: ruta de login, logout/perfil si aplica y formato del encabezado Authorization.',
+    notes: 'Verificado en Swagger: /usuarios, /auth/login, /auth/reset, /auth/cambiar-clave, /auth/logout y /auth/me. Authorization sin "Bearer".',
   },
   dashboard: {
-    verified: false,
+    verified: true,
     owner: 'Capitán - Dashboard',
-    notes: 'VERIFICAR en Swagger: estadísticas disponibles y listado resumido de facturas recientes.',
+    notes: 'Verificado en Swagger: GET /estadisticas, GET /facturas y GET /catalogos/tipos_ecf.',
   },
   clientsProducts: {
     verified: false,
@@ -38,11 +64,6 @@ export const ENDPOINT_VERIFICATION_STATUS = {
     verified: false,
     owner: 'Integrante 5 - Historial de facturas',
     notes: 'VERIFICAR en Swagger: listado, detalle por comprobante, filtros y estados reales.',
-  },
-  cameraNotes: {
-    verified: false,
-    owner: 'Integrante 6 - Cámara y notas',
-    notes: 'VERIFICAR en Swagger: soporte multipart/form-data, tamaño máx. (6 MB), GPS y alcance local/API.',
   },
   community: {
     verified: false,

@@ -1,5 +1,10 @@
 import { RootNavigator } from '@/navigation';
+import { ThemeProvider } from '@/theme';
 
 export default function RootLayout() {
-  return <RootNavigator />;
+  return (
+    <ThemeProvider>
+      <RootNavigator />
+    </ThemeProvider>
+  );
 }

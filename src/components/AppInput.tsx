@@ -12,7 +12,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { colors, radius, spacing, typography } from '@/theme';
+import { colors, radius, spacing, typography, useTheme } from '@/theme';
 
 export interface AppInputProps extends Omit<TextInputProps, 'style'> {
   label?: string;
@@ -53,6 +53,7 @@ export function AppInput({
   multiline = false,
   ...rest
 }: AppInputProps) {
+  const { colors: themeColors } = useTheme();
   const [isFocused, setIsFocused] = useState(false);
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
 
@@ -60,23 +61,23 @@ export function AppInput({
   const shouldHideText = secureTextEntry && !isPasswordVisible;
 
   const borderColor = hasError
-    ? colors.danger
+    ? themeColors.danger
     : isFocused
-      ? colors.primary
+      ? themeColors.primary
       : isValid
-        ? colors.success
-        : colors.borderStrong;
+        ? themeColors.success
+        : themeColors.borderStrong;
 
   return (
     <View style={[styles.wrapper, containerStyle]}>
-      {label ? <Text style={styles.label}>{label}</Text> : null}
+      {label ? <Text style={[styles.label, { color: themeColors.text }]}>{label}</Text> : null}
 
       <View
         style={[
           styles.inputContainer,
           multiline && styles.multilineContainer,
-          { borderColor },
-          !editable && styles.disabledContainer,
+          { backgroundColor: themeColors.white, borderColor },
+          !editable && [styles.disabledContainer, { backgroundColor: themeColors.background }],
         ]}>
         {leftIcon ? <View style={styles.leftIcon}>{leftIcon}</View> : null}
 
@@ -84,7 +85,7 @@ export function AppInput({
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
-          placeholderTextColor={colors.muted}
+          placeholderTextColor={themeColors.muted}
           keyboardType={keyboardType}
           secureTextEntry={shouldHideText}
           editable={editable}
@@ -99,6 +100,7 @@ export function AppInput({
           }}
           style={[
             styles.input,
+            { color: themeColors.text },
             multiline && styles.multilineInput,
             inputStyle,
           ]}

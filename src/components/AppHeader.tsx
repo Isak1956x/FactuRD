@@ -10,7 +10,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { colors, radius, spacing, typography } from '@/theme';
+import { colors, radius, spacing, typography, useTheme } from '@/theme';
 
 export interface AppHeaderProps {
   title: string;
@@ -33,6 +33,7 @@ export function AppHeader({
   rightAction,
   style,
 }: AppHeaderProps) {
+  const { colors: themeColors } = useTheme();
   const handleBack = () => {
     if (onBackPress) {
       onBackPress();
@@ -54,18 +55,19 @@ export function AppHeader({
             onPress={handleBack}
             style={({ pressed }) => [
               styles.backButton,
+              { backgroundColor: themeColors.white, borderColor: themeColors.border },
               pressed && styles.backButtonPressed,
             ]}>
-            <Ionicons name="chevron-back" size={22} color={colors.navy} />
+            <Ionicons name="chevron-back" size={22} color={themeColors.navy} />
           </Pressable>
         ) : null}
 
         <View style={styles.titleContainer}>
-          <Text style={styles.title} numberOfLines={1}>
+          <Text style={[styles.title, { color: themeColors.navy }]} numberOfLines={1}>
             {title}
           </Text>
           {subtitle ? (
-            <Text style={styles.subtitle} numberOfLines={2}>
+            <Text style={[styles.subtitle, { color: themeColors.muted }]} numberOfLines={2}>
               {subtitle}
             </Text>
           ) : null}

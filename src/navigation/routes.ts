@@ -18,12 +18,18 @@ export const ROUTES = {
   INVOICE_HISTORY: '/invoice-history',
   /** Tab: Comunidad y contenido */
   COMMUNITY: '/community',
-  /** Stack: Cámara y notas */
-  CAMERA_NOTES: '/camera-notes',
   /** Stack: Perfil y cuenta */
   ACCOUNT: '/account',
+  /** Stack: Datos y logo de la empresa */
+  COMPANY: '/company',
   /** Stack: Inicio de sesión */
   LOGIN: '/login',
+  /** Stack: Registro de usuario (Auth) */
+  REGISTER: '/register',
+  /** Stack: Recuperar clave (Auth) */
+  FORGOT_PASSWORD: '/forgot-password',
+  /** Stack: Cambiar clave (Auth) */
+  CHANGE_PASSWORD: '/change-password',
 } as const;
 
 export type AppRoutePath = (typeof ROUTES)[keyof typeof ROUTES];

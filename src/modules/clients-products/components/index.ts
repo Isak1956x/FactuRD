@@ -1,4 +1,2 @@
-/**
- * Componentes internos del módulo Clientes y Productos (Integrante 3).
- */
-export {};
+export { ClientFormModal } from './ClientFormModal';
+export { ProductFormModal } from './ProductFormModal';

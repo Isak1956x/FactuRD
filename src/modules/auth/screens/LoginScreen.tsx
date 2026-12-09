@@ -1,59 +1,142 @@
-import React from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
-import { AppButton, AppCard, AppHeader, EmptyState, Screen } from '@/components';
-import { colors, spacing, typography } from '@/theme';
-import { router } from 'expo-router';
+import { AppButton, AppCard, AppInput, ErrorMessage, Screen } from '@/components';
+import { navigateTo, ROUTES } from '@/navigation';
+import { spacing } from '@/theme';
+
+import { AuthBrand, NoticeBox, TextLink } from '../components';
+import { useCuentaRegresiva } from '../hooks/useCuentaRegresiva';
+import { useLogin } from '../hooks/useLogin';
+import { limpiarAvisoParaLogin, verAvisoParaLogin } from '../services/sessionNotice';
+import { mensajeDeError, segundosDeEspera, validarCorreo } from '../utils/validation';
 
 /**
- * Pantalla placeholder de Inicio de Sesión (Integrante 2 · Rama: feature/auth).
- *
- * PENDIENTE PARA INTEGRANTE 2:
- * - Confirmar endpoint y campos de login en Swagger.
- * - Construir formulario usando `AppInput` y `AppButton`.
- * - Guardar el token recibido usando `useAuth().signIn(token, user)`.
- * - No imprimir contraseñas ni tokens en consola.
+ * Pantalla de inicio de sesión (POST /auth/login).
+ * Al iniciar sesión correctamente no se navega a mano: el Stack protegido
+ * del navegador raíz detecta la sesión y muestra la app (o "Cambiar clave").
  */
 export function LoginScreen() {
+  const params = useLocalSearchParams<{ correo?: string }>();
+  const login = useLogin();
+  const espera = useCuentaRegresiva();
+
+  const [correo, setCorreo] = useState(typeof params.correo === 'string' ? params.correo : '');
+  const [clave, setClave] = useState('');
+  const [errores, setErrores] = useState<{ correo?: string; clave?: string }>({});
+  const [errorApi, setErrorApi] = useState<string | null>(null);
+  // Aviso que dejó el logout o la expiración del token (se muestra una sola vez).
+  const [aviso] = useState<string | null>(() => verAvisoParaLogin());
+  const [cargando, setCargando] = useState(false);
+
+  useEffect(() => {
+    limpiarAvisoParaLogin();
+  }, []);
+
+  const validar = () => {
+    const nuevos = {
+      correo: validarCorreo(correo),
+      clave: clave ? undefined : 'La clave es obligatoria.',
+    };
+    setErrores(nuevos);
+    return !nuevos.correo && !nuevos.clave;
+  };
+
+  const handleLogin = async () => {
+    setErrorApi(null);
+    if (!validar()) return;
+
+    setCargando(true);
+    try {
+      await login(correo, clave);
+    } catch (error) {
+      const segundos = segundosDeEspera(error);
+      if (segundos) espera.iniciar(segundos);
+      setErrorApi(mensajeDeError(error, { status401: 'Correo o clave incorrectos.' }));
+    } finally {
+      setCargando(false);
+    }
+  };
+
   return (
-    <Screen scrollable>
-      <AppHeader
+    <Screen scrollable keyboardAvoiding>
+      <AuthBrand
         title="Iniciar sesión"
-        subtitle="Acceso a FactuRD"
-        showBack
+        subtitle="Facturación electrónica en el ambiente de pruebas de la DGII"
       />
 
       <AppCard style={styles.card}>
-        <EmptyState
-          iconName="lock-closed-outline"
-          title="Login pendiente de implementación"
-          description="Responsable: Integrante 2 (feature/auth). Conectar con el endpoint de autenticación confirmado en Swagger usando src/services/api.ts y Expo SecureStore."
-        />
-        <Text style={styles.note}>
-          El almacenamiento seguro del token y la limpieza automática ante errores 401 ya están configurados en src/services/auth.ts y src/hooks/AuthContext.tsx.
-        </Text>
-        <AppButton
-          title="Volver"
-          variant="secondary"
-          onPress={() => {
-            if (router.canGoBack()) {
-              router.back();
-            }
+        {aviso ? <NoticeBox message={aviso} /> : null}
+
+        <AppInput
+          label="Correo"
+          placeholder="ana@correo.com"
+          value={correo}
+          onChangeText={(texto) => {
+            setCorreo(texto);
+            if (errores.correo) setErrores((e) => ({ ...e, correo: undefined }));
           }}
+          error={errores.correo}
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoComplete="email"
+          textContentType="emailAddress"
+          returnKeyType="next"
+        />
+
+        <AppInput
+          label="Clave"
+          placeholder="Tu clave"
+          value={clave}
+          onChangeText={(texto) => {
+            setClave(texto);
+            if (errores.clave) setErrores((e) => ({ ...e, clave: undefined }));
+          }}
+          error={errores.clave}
+          secureTextEntry
+          autoCapitalize="none"
+          autoComplete="password"
+          textContentType="password"
+          returnKeyType="done"
+          onSubmitEditing={() => void handleLogin()}
+        />
+
+        {errorApi ? (
+          <ErrorMessage title="No se pudo iniciar sesión" message={errorApi} compact />
+        ) : null}
+
+        <AppButton
+          title={espera.estaEsperando ? `Espera ${espera.segundosRestantes} s` : 'Entrar'}
+          loading={cargando}
+          disabled={espera.estaEsperando}
+          onPress={() => void handleLogin()}
+        />
+
+        <TextLink
+          label="¿Olvidaste tu clave?"
+          disabled={cargando}
+          onPress={() => navigateTo(ROUTES.FORGOT_PASSWORD)}
         />
       </AppCard>
+
+      <View style={styles.footer}>
+        <TextLink
+          prefix="¿No tienes cuenta?"
+          label="Regístrate"
+          disabled={cargando}
+          onPress={() => navigateTo(ROUTES.REGISTER)}
+        />
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    marginTop: spacing.md,
     gap: spacing.md,
   },
-  note: {
-    ...typography.caption,
-    color: colors.muted,
-    textAlign: 'center',
+  footer: {
+    marginTop: spacing.lg,
   },
 });

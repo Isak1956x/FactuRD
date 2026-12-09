@@ -40,6 +40,27 @@ export const colors = {
   navySoft: '#E2E8F0',
 } as const;
 
+export const darkColors = {
+  navy: '#F8FAFC',
+  primary: '#3B82F6',
+  accent: '#14B8A6',
+  background: '#0F172A',
+  white: '#1E293B',
+  text: '#E2E8F0',
+  muted: '#94A3B8',
+  success: '#22C55E',
+  warning: '#F59E0B',
+  danger: '#EF4444',
+  border: '#334155',
+  borderStrong: '#475569',
+  primarySoft: '#1E3A8A',
+  accentSoft: '#134E4A',
+  successSoft: '#14532D',
+  warningSoft: '#78350F',
+  dangerSoft: '#7F1D1D',
+  navySoft: '#334155',
+} as const;
+
 export const spacing = {
   xs: 4,
   sm: 8,

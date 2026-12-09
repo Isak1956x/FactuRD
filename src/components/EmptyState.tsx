@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors, radius, spacing, typography } from '@/theme';
+import { colors, radius, spacing, typography, useTheme } from '@/theme';
 import { AppButton } from './AppButton';
 
 export interface EmptyStateProps {
@@ -25,13 +25,16 @@ export function EmptyState({
   onActionPress,
   style,
 }: EmptyStateProps) {
+  const { colors: themeColors } = useTheme();
   return (
     <View style={[styles.container, style]}>
-      <View style={styles.iconCircle}>
-        <Ionicons name={iconName} size={28} color={colors.primary} />
+      <View style={[styles.iconCircle, { backgroundColor: themeColors.primarySoft }]}>
+        <Ionicons name={iconName} size={28} color={themeColors.primary} />
       </View>
-      <Text style={styles.title}>{title}</Text>
-      {description ? <Text style={styles.description}>{description}</Text> : null}
+      <Text style={[styles.title, { color: themeColors.navy }]}>{title}</Text>
+      {description ? (
+        <Text style={[styles.description, { color: themeColors.muted }]}>{description}</Text>
+      ) : null}
       {actionLabel && onActionPress ? (
         <View style={styles.actionWrapper}>
           <AppButton

@@ -7,7 +7,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
-import { colors, radius, shadows, spacing } from '@/theme';
+import { colors, radius, shadows, spacing, useTheme } from '@/theme';
 
 export type AppCardVariant = 'default' | 'outlined' | 'navy' | 'soft';
 
@@ -32,10 +32,21 @@ export function AppCard({
   style,
   accessibilityLabel,
 }: AppCardProps) {
+  const { colors: themeColors } = useTheme();
+  const dynamicVariantStyle =
+    variant === 'navy'
+      ? { backgroundColor: themeColors.navy, borderColor: themeColors.navy }
+      : variant === 'soft'
+        ? { backgroundColor: themeColors.primarySoft, borderColor: themeColors.border }
+        : variant === 'outlined'
+          ? { backgroundColor: themeColors.white, borderColor: themeColors.borderStrong }
+          : { backgroundColor: themeColors.white, borderColor: themeColors.border };
+
   const cardStyles = [
     styles.base,
     padded && styles.padded,
     variantStyles[variant],
+    dynamicVariantStyle,
     style,
   ];
 
